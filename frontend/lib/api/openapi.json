@@ -414,6 +414,7 @@
           "hypotheses"
         ],
         "summary": "Confirm Hypothesis",
+        "description": "Confirm a hypothesis for a patient.\n\nClients should key on ``DecisionPacket.hypotheses[].id`` (unprefixed) and\npass ``patient_id`` in the request body. For backwards compatibility, the\nresponse ``id`` echoes the stored patient-prefixed key (``{patient_id}:{id}``).",
         "operationId": "confirm_hypothesis_hypotheses__id__confirm_post",
         "security": [
           {
@@ -471,6 +472,7 @@
           "hypotheses"
         ],
         "summary": "Dismiss Hypothesis",
+        "description": "Dismiss a hypothesis and any siblings in the same group for a patient.\n\nClients should key on ``DecisionPacket.hypotheses[].id`` (unprefixed) and\npass ``patient_id`` in the request body. ``dismissed_ids`` returns the\nunprefixed served IDs matching ``DecisionPacket.hypotheses[].id``.",
         "operationId": "dismiss_hypothesis_hypotheses__id__dismiss_post",
         "security": [
           {
@@ -729,6 +731,17 @@
           "confidence": {
             "type": "string",
             "title": "Confidence"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "Persisted clinician review status for this hypothesis.",
+            "default": "pending"
           },
           "group": {
             "anyOf": [

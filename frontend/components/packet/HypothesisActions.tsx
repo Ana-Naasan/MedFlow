@@ -31,6 +31,9 @@ export function HypothesisActions({
 
   const acting = confirm.isPending || dismiss.isPending
   const errored = confirm.isError || dismiss.isError
+  const status = hypothesis.status ?? "pending"
+  const isConfirmed = status === "confirmed"
+  const isDismissed = status === "dismissed"
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -38,27 +41,33 @@ export function HypothesisActions({
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          disabled={acting}
+          variant={isConfirmed ? "default" : "outline"}
+          disabled={acting || isConfirmed}
+          aria-pressed={isConfirmed}
           aria-label={`Acknowledge for review: ${hypothesis.title}`}
           onClick={() =>
             confirm.mutate({ id: hypothesis.id, patientId })
           }
-          className="text-[var(--success)] hover:text-[var(--success)]"
+          className={
+            isConfirmed
+              ? "bg-[var(--success)] text-white hover:bg-[var(--success)]"
+              : "text-[var(--success)] hover:text-[var(--success)]"
+          }
         >
           {confirm.isPending ? (
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />
           ) : (
             <Check size={14} aria-hidden="true" />
           )}
-          Acknowledge
+          {isConfirmed ? "Acknowledged" : "Acknowledge"}
         </Button>
 
         <Button
           type="button"
           size="sm"
-          variant="ghost"
-          disabled={acting}
+          variant={isDismissed ? "secondary" : "ghost"}
+          disabled={acting || isDismissed}
+          aria-pressed={isDismissed}
           aria-label={`Dismiss: ${hypothesis.title}`}
           onClick={() =>
             dismiss.mutate({ id: hypothesis.id, patientId })
@@ -70,7 +79,7 @@ export function HypothesisActions({
           ) : (
             <X size={14} aria-hidden="true" />
           )}
-          Dismiss
+          {isDismissed ? "Dismissed" : "Dismiss"}
         </Button>
       </div>
 

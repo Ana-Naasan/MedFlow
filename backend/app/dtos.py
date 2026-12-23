@@ -43,6 +43,10 @@ class Hypothesis(BaseModel):
     why: str
     severity: str
     confidence: str
+    status: Literal["pending", "confirmed", "dismissed"] = Field(
+        default="pending",
+        description="Persisted clinician review status for this hypothesis.",
+    )
     group: str | None = Field(
         default=None, description="Stable cross-reference key for dismiss-similar."
     )

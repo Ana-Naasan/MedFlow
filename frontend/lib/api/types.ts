@@ -38,13 +38,21 @@ export interface Citation {
  * conditions, or procedures. Language is always associative ("may be
  * associated — consider reviewing"). `severity`/`confidence` are
  * source-derived tiers rendered as badges; do not editorialize them.
+ *
+ * Clients should key on the unprefixed `id` here and pass `patient_id` in
+ * confirm/dismiss request bodies (note: `POST /hypotheses/{id}/confirm`
+ * echoes the stored `{patient_id}:{id}` key for backwards compatibility, while
+ * `dismiss` and `/packet` use the unprefixed `id`).
  */
+export type HypothesisStatus = "pending" | "confirmed" | "dismissed";
+
 export interface Hypothesis {
   id: string;
   title: string;
   why: string;
   severity: string;
   confidence: string;
+  status?: HypothesisStatus;
   group?: string | null;
   citations: Citation[];
 }

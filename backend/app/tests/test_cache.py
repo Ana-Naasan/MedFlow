@@ -643,6 +643,27 @@ def test_list_patient_ids_from_db_returns_distinct_ids():
     assert sorted(ids) == ["p-a", "p-b"]
 
 
+def test_list_hypotheses_for_patient_is_patient_scoped():
+    async def run():
+        engine, factory = await _make_session()
+        async with factory() as sess:
+            await repo.upsert_hypothesis(
+                sess, id="pat-a:hyp-1", patient_id="pat-a", title="A1", group="g1"
+            )
+            await repo.upsert_hypothesis(
+                sess, id="pat-b:hyp-1", patient_id="pat-b", title="B1", group="g1"
+            )
+            await repo.confirm_hypothesis(sess, id="hyp-1", actor="tester", patient_id="pat-a")
+            rows_a = await repo.list_hypotheses_for_patient(sess, patient_id="pat-a")
+            rows_b = await repo.list_hypotheses_for_patient(sess, patient_id="pat-b")
+        await engine.dispose()
+        return rows_a, rows_b
+
+    rows_a, rows_b = asyncio.run(run())
+    assert [(r.id, r.status) for r in rows_a] == [("pat-a:hyp-1", "confirmed")]
+    assert [(r.id, r.status) for r in rows_b] == [("pat-b:hyp-1", "pending")]
+
+
 # ---------------------------------------------------------------------------
 # upsert_hypothesis update branch (row already exists)
 # ---------------------------------------------------------------------------

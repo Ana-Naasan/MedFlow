@@ -292,6 +292,18 @@ async def list_audit_events(session: AsyncSession, limit: int = 50) -> list[Audi
     return list(result.scalars().all())
 
 
+async def list_hypotheses_for_patient(
+    session: AsyncSession,
+    *,
+    patient_id: str,
+) -> list[HypothesisRecord]:
+    """Return persisted hypothesis rows scoped to a single patient."""
+    result = await session.execute(
+        select(HypothesisRecord).where(HypothesisRecord.patient_id == patient_id)
+    )
+    return list(result.scalars().all())
+
+
 async def upsert_hypothesis(
     session: AsyncSession,
     *,

@@ -205,7 +205,47 @@ async def get_packet(
         body = DecisionPacket(patient_id=patient_id, summary_markdown="").model_dump()
     body = await _merge_partial_data_notice(db, patient_id, body)
     await _persist_servable_hypotheses(db, patient_id, body)
+    body = await _merge_hypothesis_statuses(db, patient_id, body)
     return {**body, "cache_status": cache_status.value}
+
+
+_VALID_HYPOTHESIS_STATUSES = frozenset({"pending", "confirmed", "dismissed"})
+
+
+async def _merge_hypothesis_statuses(
+    db: AsyncSession, patient_id: str, body: dict[str, object]
+) -> dict[str, object]:
+    """Overlay persisted per-patient hypothesis statuses at response time.
+
+    Keeps the cached DecisionPacket immutable to clinician actions while
+    guaranteeing confirm/dismiss state survives both cache HITs and forced
+    REFRESHes. Dismissed hypotheses stay in ``hypotheses`` with
+    ``status="dismissed"`` so callers can distinguish "all dismissed" from
+    "no supported hypotheses".
+    """
+    hyps = body.get("hypotheses")
+    if not isinstance(hyps, list) or not hyps:
+        return body
+
+    rows = await repo.list_hypotheses_for_patient(db, patient_id=patient_id)
+    prefix = f"{patient_id}:"
+    status_by_id: dict[str, str] = {}
+    for row in rows:
+        if row.status not in _VALID_HYPOTHESIS_STATUSES:
+            continue
+        status_by_id[row.id] = row.status
+        if row.id.startswith(prefix):
+            status_by_id[row.id[len(prefix) :]] = row.status
+
+    merged: list[object] = []
+    for hyp in hyps:
+        if not isinstance(hyp, dict):
+            merged.append(hyp)
+            continue
+        hyp_id = hyp.get("id")
+        resolved = status_by_id.get(hyp_id, "pending") if isinstance(hyp_id, str) else "pending"
+        merged.append({**hyp, "status": resolved})
+    return {**body, "hypotheses": merged}
 
 
 async def _persist_servable_hypotheses(

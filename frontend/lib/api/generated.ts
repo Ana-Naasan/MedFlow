@@ -169,7 +169,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm Hypothesis */
+        /**
+         * Confirm Hypothesis
+         * @description Confirm a hypothesis for a patient.
+         *
+         *     Clients should key on ``DecisionPacket.hypotheses[].id`` (unprefixed) and
+         *     pass ``patient_id`` in the request body. For backwards compatibility, the
+         *     response ``id`` echoes the stored patient-prefixed key (``{patient_id}:{id}``).
+         */
         post: operations["confirm_hypothesis_hypotheses__id__confirm_post"];
         delete?: never;
         options?: never;
@@ -186,7 +193,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dismiss Hypothesis */
+        /**
+         * Dismiss Hypothesis
+         * @description Dismiss a hypothesis and any siblings in the same group for a patient.
+         *
+         *     Clients should key on ``DecisionPacket.hypotheses[].id`` (unprefixed) and
+         *     pass ``patient_id`` in the request body. ``dismissed_ids`` returns the
+         *     unprefixed served IDs matching ``DecisionPacket.hypotheses[].id``.
+         */
         post: operations["dismiss_hypothesis_hypotheses__id__dismiss_post"];
         delete?: never;
         options?: never;
@@ -300,6 +314,13 @@ export interface components {
             severity: string;
             /** Confidence */
             confidence: string;
+            /**
+             * Status
+             * @description Persisted clinician review status for this hypothesis.
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "confirmed" | "dismissed";
             /**
              * Group
              * @description Stable cross-reference key for dismiss-similar.
