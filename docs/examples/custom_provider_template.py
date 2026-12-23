@@ -5,11 +5,11 @@ into the host codebase, replaces the ``_fetch_from_host`` stub with read-only
 queries against the host's database or API, and injects it without modifying
 MedFlow core:
 
-    PYTHONPATH=backend MEDFLOW_PROVIDER_MODULES=my_software.medflow_provider uvicorn app.main:app
+    MEDFLOW_PROVIDER_MODULES=my_software.medflow_provider uvicorn backend.app.main:app
 
-Or in-process in Python (with ``MedFlow/backend`` on ``PYTHONPATH``):
+Or in-process in Python:
 
-    from app.main import create_app
+    from backend.app.main import create_app
     app = create_app(providers={"host-ehr": HostSoftwareProvider})
 
 Invariants enforced by MedFlow's downstream pipeline:
@@ -28,7 +28,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.providers.base import (
+from backend.app.providers.base import (
     Capability,
     ConnectorDataError,
     ConnectorUnavailable,

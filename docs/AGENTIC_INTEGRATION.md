@@ -38,24 +38,24 @@ Follow this exact sequence:
    - For document/PDF sources, populate `Provenance.span = {page, start, end, snippet}` preserving `page_text[start:end] == snippet`.
    - Expose `def register_providers(register): register("<host-connector>", <HostProvider>)` and wire `MEDFLOW_PROVIDER_MODULES` (or `create_app(providers=...)`) in our local/container config.
 
-4. PERFORM OUTBOUND DEPENDENCY INJECTION (MEDFLOW CAPABILITIES -> THIS SOFTWARE)
-   - Define a host-native port/interface (`ClinicalDecisionSupportPort`) and implement a `MedFlowDecisionSupportAdapter` authenticated via Bearer `DEV_TOKEN` (from env, never hardcoded) with timeout + graceful degradation when MedFlow is unreachable.
-   - Bind the adapter in our software's native DI container and expose these five capabilities where clinicians review patients:
-     a) Patient intake: `POST /intake` with `{connector: "<host-connector>", source_patient_id, patient_id}`
-     b) Verified decision packet: `GET /patients/{id}/packet` — surface `summary_markdown`, verified `hypotheses` (with `severity`, `confidence`, `citations`), `data_gaps`, `completeness`, and `X-Cache` status
-     c) Source-citation resolution: clicking any citation chip MUST resolve via `GET /patients/{id}/resource/{type}/{fhir_id}` (highlighting `source_span` when PDF-sourced) or `GET /evidence/{card_id}` (showing snippet + `ref_url`)
-     d) Audited clinician decisions: `POST /hypotheses/{id}/confirm` and `POST /hypotheses/{id}/dismiss` attributed to the authenticated clinician
-     e) Observability: `GET /connectors` (live health + capabilities) and `GET /audit` (immutable read & decision trail)
+4. PERFORM OUTBOUND DEPENDENCY INJECTION (MEDFLOW CAPABILITIES -> THIS INTERFACE)
+   - Define a host-native port/interface (`ClinicalIntelligencePort`) and implement a `MedFlowAdapter` authenticated via Bearer `DEV_TOKEN` (from env, never hardcoded) with timeout + graceful degradation when MedFlow is unreachable.
+   - Bind the adapter in our software's native DI container and expose these capabilities inside our existing interface:
+     a) Semantic clinical search: `POST /patients/{patient_id}/search` — upgrade our search bar so natural-language clinical queries (`"bleeding risk"`, `"anticholinergic falls"`, `"heart rhythm"`) return ranked, cited FHIR resources, PDF spans, and drug-safety evidence cards
+     b) Patient intake: `POST /intake` with `{connector: "<host-connector>", source_patient_id, patient_id}`
+     c) Verified decision packet: `GET /patients/{patient_id}/packet` — surface `summary_markdown`, verified `hypotheses` (with `severity`, `confidence`, `citations`), `data_gaps`, `completeness`, and `X-Cache` status
+     d) Source-citation resolution: clicking any search hit or citation chip MUST resolve via `GET /patients/{patient_id}/resource/{resource_type}/{resource_id}` (highlighting `source_span` when PDF-sourced) or `GET /evidence/{evidence_id}` (showing snippet + `ref_url`)
+     e) Audited clinician decisions & observability: `POST /hypotheses/{id}/confirm|dismiss`, `GET /connectors`, and `GET /audit`
 
 5. PRESERVE EVERY MEDFLOW SAFETY INVARIANT (NON-NEGOTIABLE)
-   - Never bypass MedFlow's deterministic verifier (`verify_packet`) or display a hypothesis with zero resolvable citations.
+   - Never bypass MedFlow's deterministic verifier (`verify_packet`) or display an uncited hypothesis or ungrounded search hit.
    - Never strip `data_gaps` or `completeness` from the UI; absence is "unknown", never "safe".
-   - Never send PII (name, address, phone, next-of-kin) into reasoning; key on MRN and DOB/age.
+   - Never send PII (name, address, phone, next-of-kin) into reasoning or search indexing; key on MRN and DOB/age.
    - Never auto-apply clinical directives — MedFlow surfaces cited evidence; the clinician decides.
 
 6. VERIFY END-TO-END BEFORE FINISHING
    - Add a contract test proving our injected `Provider` output passes `validate_fhir_resource` and reports honest `Capability` / `coverage`.
-   - Add an integration test verifying DI wiring, packet retrieval, citation resolution, and graceful abstention/degradation when MedFlow is unavailable.
+   - Add an integration test verifying DI wiring, semantic search, packet retrieval, citation resolution, and graceful abstention/degradation when MedFlow is unavailable.
    - Run all host tests, linters, and typechecks, and summarize the injected files, env vars, and verification results.
 ````
 
@@ -63,12 +63,12 @@ Follow this exact sequence:
 
 ## How the two-way DI seam works
 
-MedFlow keeps the boundary between **your software** and **MedFlow's verified reasoning core** deliberately narrow so an agent can wire both sides in one pass without modifying MedFlow's source:
+MedFlow keeps the boundary between **any host interface** (e.g. [PulseRx](../examples/interfaces/pulserx-workbench.html) dark pharmacy console or [CareBrief](../examples/interfaces/carebrief-triage.html) light telehealth portal) and **MedFlow's verified core** deliberately narrow so an agent can wire both sides in one pass without modifying MedFlow's source:
 
 | Seam | Direction | Mechanism | Contract |
 |---|---|---|---|
 | **Inbound Connector DI** | Host data → MedFlow | `MEDFLOW_PROVIDER_MODULES=my_app.medflow_provider` (sidecar) **or** `create_app(providers={"my-ehr": MyProvider})` (in-process Python) | [`Provider`](../backend/app/providers/base.py) returning a 6-resource FHIR R4B `FetchResult` |
-| **Outbound Capability DI** | MedFlow → Host software | Generated typed client from [`openapi.json`](../frontend/lib/api/openapi.json) bound to a host DI port (`ClinicalDecisionSupportPort`) | [`DecisionPacket`](../backend/app/dtos.py) + citation-resolution endpoints |
+| **Outbound Capability DI** | MedFlow → Host interface | Generated typed client from [`openapi.json`](../frontend/lib/api/openapi.json) bound to a host DI port (`ClinicalIntelligencePort`) | `SemanticSearchResponse` + [`DecisionPacket`](../backend/app/dtos.py) + citation resolution |
 
 ---
 
@@ -100,14 +100,14 @@ When MedFlow boots, [`load_provider_modules()`](../backend/app/providers/loader.
 
 ### 2. In-process Python / FastAPI DI
 
-With `MedFlow/backend` on `PYTHONPATH`:
+With the MedFlow repository root on `PYTHONPATH`:
 
 ```python
 from fastapi import FastAPI
-from app.main import create_app
-from my_ehr.medflow_provider import MyEhrProvider
+from backend.app.main import create_app
+from my_app.medflow_provider import MyHostProvider
 
-medflow_app = create_app(providers={"my-ehr": MyEhrProvider})
+medflow_app = create_app(providers={"my-host": MyHostProvider})
 
 host_app = FastAPI()
 host_app.mount("/medflow", medflow_app)
@@ -129,15 +129,17 @@ import createClient from "openapi-fetch"
 import type { paths, components } from "./generated"
 
 export type DecisionPacket = components["schemas"]["DecisionPacket"]
+export type SemanticSearchResponse = components["schemas"]["SemanticSearchResponse"]
 
-export interface ClinicalDecisionSupportPort {
+export interface ClinicalIntelligencePort {
+  semanticSearch(patientId: string, query: string, limit?: number): Promise<SemanticSearchResponse | null>
   ingestPatient(sourcePatientId: string, patientId?: string): Promise<string>
   getDecisionPacket(patientId: string): Promise<DecisionPacket | null>
   resolveResource(patientId: string, type: string, resourceId: string): Promise<unknown>
   resolveEvidence(evidenceId: string): Promise<unknown>
 }
 
-export class MedFlowDecisionSupportAdapter implements ClinicalDecisionSupportPort {
+export class MedFlowAdapter implements ClinicalIntelligencePort {
   private readonly api
 
   constructor(baseUrl: string, bearerToken: string, private readonly connector: string) {
@@ -145,6 +147,14 @@ export class MedFlowDecisionSupportAdapter implements ClinicalDecisionSupportPor
       baseUrl,
       headers: { Authorization: `Bearer ${bearerToken}` },
     })
+  }
+
+  async semanticSearch(patientId: string, query: string, limit = 8): Promise<SemanticSearchResponse | null> {
+    const { data } = await this.api.POST("/patients/{patient_id}/search", {
+      params: { path: { patient_id: patientId } },
+      body: { query, limit },
+    })
+    return data ?? null
   }
 
   async ingestPatient(sourcePatientId: string, patientId?: string): Promise<string> {
@@ -185,7 +195,7 @@ export class MedFlowDecisionSupportAdapter implements ClinicalDecisionSupportPor
 Before concluding an integration, the agent should verify:
 
 - [ ] **Read-only boundary:** the injected `Provider` opens only read-only connections (`BEGIN READ ONLY` / SELECT-only role / read-only API scopes).
-- [ ] **FHIR R4B compliance:** every emitted resource passes `app.fhir.validate.validate_fhir_resource`.
+- [ ] **FHIR R4B compliance:** every emitted resource passes `backend.app.fhir.validate.validate_fhir_resource`.
 - [ ] **Honest capabilities:** `Provider.capabilities` matches the resource types actually queried; missing categories surface as `data_gaps`.
 - [ ] **Citation resolution:** every UI hypothesis renders clickable chips backed by `/patients/{patient_id}/resource/{resource_type}/{resource_id}` and `/evidence/{evidence_id}`, with zero unverified claims displayed.
 - [ ] **Audited decisions & graceful degradation:** confirm/dismiss calls pass bearer auth; if MedFlow is unreachable, the host app degrades cleanly without blocking clinical care.

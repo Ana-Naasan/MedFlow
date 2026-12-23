@@ -87,6 +87,11 @@ evidence-card ids. Then two **model-free** gates run:
   (one bad citation taints the whole hypothesis).
 - `verify_packet` re-checks every surviving citation against the live cache and enforces
   PDF-quote integrity (`page_text[start:end] == span.snippet`).
+- `semantic_search` (`backend/app/reasoning/search.py`, exposed via `POST /patients/{patient_id}/search`)
+  expands natural-language clinician queries across clinical concept clusters (anticoagulation &
+  bleeding, anticholinergic/geriatric Beers & ACB, cardiovascular rhythm, renal/metabolic,
+  drug-drug interactions) and ranks only resolvable, PII-stripped FHIR resources (preserving
+  verified PDF spans) and cached evidence cards — audited on every call.
 
 Confidence tiers are assigned from the *source*, never self-reported. When zero
 hypotheses survive, the packet abstains ("no well-supported explanation found") rather

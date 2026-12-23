@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareBrief — Telehealth Triage Brief (+ MedFlow DI)</title>
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --card: #ffffff;
+      --ink: #1e1b2e;
+      --muted: #64607a;
+      --border: #e5e2ee;
+      --indigo: #4f46e5;
+      --indigo-soft: #eef2ff;
+      --emerald: #059669;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --rose: #be123c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-size: 13.5px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .mark {
+      width: 28px; height: 28px; border-radius: 999px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .brand-title { font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 700; }
+    .host-tag {
+      font-size: 11px; color: var(--indigo); background: var(--indigo-soft);
+      padding: 3px 9px; border-radius: 999px; font-weight: 600;
+    }
+    .toggle {
+      display: flex; background: #f1eff7; padding: 3px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .tbtn {
+      border: 0; background: transparent; padding: 5px 12px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .tbtn.active.before { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .tbtn.active.after { background: var(--indigo); color: #fff; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+    .wrap {
+      max-width: 1240px; margin: 18px auto; padding: 0 24px 24px;
+      display: grid; grid-template-columns: 0.92fr 1.28fr; gap: 18px;
+    }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; box-shadow: 0 4px 18px rgba(30, 27, 46, 0.04);
+    }
+    .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--indigo); margin-bottom: 4px; }
+    h2 { font-family: Georgia, serif; font-size: 20px; margin-bottom: 10px; }
+    .note-card {
+      background: #faf9fd; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+    }
+    .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .input {
+      flex: 1; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 14px;
+      font-size: 13.5px; outline: none; background: #fff;
+    }
+    .input:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
+    .btn {
+      border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    }
+    .btn-indigo { background: var(--indigo); color: #fff; }
+    .btn-plain { background: #edeaf6; color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: var(--indigo-soft); color: var(--indigo);
+    }
+    .hit {
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; margin-bottom: 9px;
+      cursor: pointer; transition: all 0.15s; background: #fff;
+    }
+    .hit:hover, .hit.active { border-color: var(--indigo); background: #f7f8ff; }
+    .hit-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
+    .score {
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; background: #ecfdf5; color: var(--emerald);
+    }
+    .gap-card {
+      background: var(--amber-bg); border: 1px solid #fcd34d; border-radius: 12px;
+      padding: 10px 13px; margin-top: 12px; font-size: 12px; color: #78350f;
+    }
+    .drawer {
+      margin-top: 10px; border-radius: 12px; padding: 12px 14px;
+      background: #f5f3ff; border: 1.5px solid #c4b5fd;
+    }
+    .hl {
+      display: inline-block; margin-top: 5px; padding: 4px 8px; border-radius: 6px;
+      background: #fef3c7; border: 1px solid #f59e0b; font-family: ui-monospace, monospace; font-size: 11.8px; color: #78350f;
+    }
+    .empty {
+      border: 1.5px dashed #d6d2e4; border-radius: 14px; padding: 26px 18px; text-align: center; color: var(--muted);
+    }
+    .flash {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(30, 27, 46, 0.72); backdrop-filter: blur(5px); z-index: 999;
+    }
+    .flash.show { display: flex; }
+    .flash-inner {
+      background: #fff; padding: 24px 34px; border-radius: 18px; text-align: center;
+      border: 2px solid var(--indigo); box-shadow: 0 24px 60px rgba(30,27,46,0.35);
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">CB</div>
+      <span class="brand-title">CareBrief</span>
+      <span class="host-tag">HOST INTERFACE #2 · TELEHEALTH TRIAGE PORTAL</span>
+    </div>
+    <div class="toggle">
+      <button id="cb-before" class="tbtn active before" onclick="setMode('before')">Before MedFlow</button>
+      <button id="cb-after" class="tbtn after" onclick="setMode('after')">+ Same Prompt Injected</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Left: Telehealth Visit Brief -->
+    <section class="panel">
+      <div class="kicker">Virtual Triage Intake · 10-Min Pre-Visit Brief</div>
+      <h2>Post-Discharge Check-In (82F)</h2>
+      <div class="note-card">
+        <div style="font-weight:700;margin-bottom:4px;">Reason for Visit</div>
+        <div style="color:var(--muted);font-size:12.8px;">
+          Patient reports mild dizziness &amp; daytime drowsiness since hospital discharge last week. Brought scanned 2-page discharge PDF.
+        </div>
+      </div>
+      <div class="note-card">
+        <div style="font-weight:700;margin-bottom:4px;">Attached Summary Notes</div>
+        <ul style="padding-left:18px;color:var(--muted);font-size:12.5px;">
+          <li>Atrial fibrillation (I48.0)</li>
+          <li>Warfarin 5 mg daily · Aspirin 81 mg daily</li>
+          <li>Amitriptyline 25 mg nightly</li>
+        </ul>
+      </div>
+
+      <div id="cb-plain-search-wrap">
+        <div class="search-row" style="margin-top:12px;">
+          <input id="cb-plain-input" class="input" placeholder="Search visit notes..." oninput="runPlainNoteSearch()" />
+          <button class="btn btn-plain" onclick="runPlainNoteSearch()">Find</button>
+        </div>
+        <div id="cb-plain-miss" class="empty hidden">
+          <div style="font-weight:700;color:var(--ink);margin-bottom:3px;">0 matches in visit notes for "<span id="cb-plain-echo"></span>"</div>
+          <div style="font-size:12px;">Text search cannot link dizziness/falls to Beers 2023 or ACB anticholinergic burden.</div>
+        </div>
+      </div>
+
+      <div id="cb-gaps" class="gap-card hidden"></div>
+    </section>
+
+    <!-- Right: Injected MedFlow Capabilities -->
+    <section class="panel">
+      <div class="kicker" id="cb-right-kicker">Embedded Intelligence</div>
+      <h2 id="cb-right-title">No Clinical Search Connected</h2>
+
+      <div id="cb-before-right" class="empty" style="padding:52px 20px;">
+        <div style="font-weight:700;color:var(--ink);font-size:15px;margin-bottom:6px;">Completely different UI, same problem</div>
+        <div style="max-width:390px;margin:0 auto 12px;font-size:12.5px;">
+          CareBrief is a lightweight telehealth portal — not an EHR — and has zero geriatric safety rules or PDF citation tracing.
+        </div>
+        <div class="mono" style="font-size:11.5px;color:var(--indigo);">Same copy-paste prompt → instant semantic search + Beers 2023 + PDF proof</div>
+      </div>
+
+      <div id="cb-after-right" class="hidden">
+        <div class="search-row">
+          <input id="cb-sem-input" class="input" placeholder="Ask clinically: anticholinergic falls, bleeding risk, heart rhythm..." onkeydown="if(event.key==='Enter') runSemantic()" />
+          <button class="btn btn-indigo" onclick="runSemantic()">Semantic Search</button>
+        </div>
+        <div id="cb-concepts" class="chips"></div>
+        <div id="cb-hits"></div>
+        <div id="cb-drawer" class="drawer hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="cb-flash" class="flash">
+    <div class="flash-inner">
+      <div class="mono" style="color:var(--indigo);font-size:11.5px;font-weight:700;letter-spacing:0.09em;margin-bottom:6px;">SAME PROMPT · SECOND INTERFACE</div>
+      <div style="font-family:Georgia,serif;font-size:24px;font-weight:700;margin-bottom:6px;">CareBrief Equipped with MedFlow</div>
+      <div class="mono" style="color:var(--muted);font-size:12px;">CareBriefProvider + ClinicalDecisionSupportPort · 0 edits to MedFlow core</div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const API_BASE = params.get("api") || "http://localhost:8000";
+    const API_TOKEN = params.get("token") || "medflow-demo-token";
+    const PATIENT_ID = params.get("patient") || "DEMO-001";
+    const NOTE_TEXT = "patient reports mild dizziness daytime drowsiness atrial fibrillation warfarin 5 mg aspirin 81 mg amitriptyline 25 mg";
+
+    function runPlainNoteSearch() {
+      const q = document.getElementById("cb-plain-input").value.trim();
+      const miss = document.getElementById("cb-plain-miss");
+      if (q && !NOTE_TEXT.includes(q.toLowerCase())) {
+        document.getElementById("cb-plain-echo").textContent = q;
+        miss.classList.remove("hidden");
+      } else {
+        miss.classList.add("hidden");
+      }
+    }
+
+    async function apiFetch(path, opts = {}) {
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...opts,
+        headers: {
+          "Authorization": `Bearer ${API_TOKEN}`,
+          "Content-Type": "application/json",
+          ...(opts.headers || {}),
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function runSemantic(overrideQuery) {
+      const input = document.getElementById("cb-sem-input");
+      if (typeof overrideQuery === "string") input.value = overrideQuery;
+      const q = input.value.trim();
+      if (!q) return;
+      const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
+        method: "POST",
+        body: JSON.stringify({ query: q, limit: 3 }),
+      });
+      document.getElementById("cb-concepts").innerHTML =
+        (data.expanded_concepts || []).map(c => `<span class="chip">semantic concept · ${c}</span>`).join("");
+      document.getElementById("cb-hits").innerHTML = data.hits.map((h, i) => `
+        <div class="hit" data-cb-hit="${i}" onclick="openCitation(${i})">
+          <div class="hit-hd">
+            <strong style="font-size:13.2px;">${h.title}</strong>
+            <span class="score">${Math.round(h.score * 100)}% relevance</span>
+          </div>
+          <div style="color:var(--muted);font-size:12.2px;">${h.snippet}</div>
+          <div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="mono" style="font-size:10.5px;color:var(--indigo);background:var(--indigo-soft);padding:2px 6px;border-radius:5px;">${h.ref}</span>
+            ${h.source_span ? `<span class="mono" style="font-size:10.5px;color:#92400e;background:#fef3c7;padding:2px 6px;border-radius:5px;">PDF p.${h.source_span.page} [${h.source_span.start}..${h.source_span.end}]</span>` : `<span class="mono" style="font-size:10.5px;color:#065f46;background:#ecfdf5;padding:2px 6px;border-radius:5px;">${h.source}</span>`}
+          </div>
+        </div>
+      `).join("");
+      window.__cbHits = data.hits;
+    }
+
+    async function openCitation(idx) {
+      const hit = (window.__cbHits || [])[idx];
+      if (!hit) return;
+      document.querySelectorAll(".hit").forEach(el => el.classList.remove("active"));
+      document.querySelector(`.hit[data-cb-hit="${idx}"]`)?.classList.add("active");
+      const drawer = document.getElementById("cb-drawer");
+      drawer.classList.remove("hidden");
+      if (hit.kind === "evidence") {
+        const ev = await apiFetch(`/evidence/${hit.ref}`);
+        drawer.innerHTML = `
+          <div class="mono" style="font-size:11px;font-weight:700;color:var(--indigo);margin-bottom:4px;">VERIFIED CLINICAL GUIDELINE · ${ev.source}</div>
+          <div style="font-size:12.5px;color:var(--ink);">${ev.snippet}</div>
+          ${ev.ref_url ? `<div class="mono" style="margin-top:5px;font-size:11px;color:var(--indigo);">${ev.ref_url}</div>` : ""}
+        `;
+      } else {
+        const [rtype, rid] = hit.ref.split("/");
+        const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
+        const sp = res.source_span || res.span || hit.source_span;
+        drawer.innerHTML = `
+          <div class="mono" style="font-size:11px;font-weight:700;color:var(--indigo);">VERBATIM RECORD CITATION · ${hit.ref}</div>
+          ${sp ? `<div class="hl">PDF Page ${sp.page} [${sp.start}..${sp.end}]: ${sp.snippet}</div>` : `<div style="margin-top:4px;">${hit.snippet}</div>`}
+        `;
+      }
+    }
+
+    async function setMode(mode, flash = false) {
+      document.getElementById("cb-before").classList.toggle("active", mode === "before");
+      document.getElementById("cb-after").classList.toggle("active", mode === "after");
+      if (flash && mode === "after") {
+        const fl = document.getElementById("cb-flash");
+        fl.classList.add("show");
+        await new Promise(r => setTimeout(r, 950));
+        fl.classList.remove("show");
+      }
+      const isAfter = mode === "after";
+      document.getElementById("cb-plain-search-wrap").classList.toggle("hidden", isAfter);
+      document.getElementById("cb-before-right").classList.toggle("hidden", isAfter);
+      document.getElementById("cb-after-right").classList.toggle("hidden", !isAfter);
+      document.getElementById("cb-right-kicker").textContent = isAfter ? "MedFlow Semantic Search + Beers 2023 · Live DI" : "Embedded Intelligence";
+      document.getElementById("cb-right-title").textContent = isAfter ? "Cited Semantic Clinical Search" : "No Clinical Search Connected";
+
+      if (isAfter) {
+        const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
+        const gapsEl = document.getElementById("cb-gaps");
+        gapsEl.classList.remove("hidden");
+        gapsEl.innerHTML = `<strong>⚠ Honest Data Gaps (MedFlow):</strong> ${(pkt.data_gaps || []).slice(0, 2).join(" · ")}`;
+      } else {
+        document.getElementById("cb-gaps").classList.add("hidden");
+      }
+    }
+
+    if (params.get("mode") === "after") {
+      setMode("after").then(() => {
+        const q = params.get("q");
+        if (q) runSemantic(q).then(() => openCitation(0));
+      });
+    }
+    window.carebriefDemo = { setMode, runSemantic, openCitation };
+  </script>
+</body>
+</html>

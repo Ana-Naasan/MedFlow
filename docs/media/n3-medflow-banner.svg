@@ -1,109 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="N3 MedFlow — Cited Polypharmacy Decision Support">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f6f4ee"/>
-      <stop offset="60%" stop-color="#f3efe5"/>
-      <stop offset="100%" stop-color="#e9f0f2"/>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090f17"/>
+      <stop offset="55%" stop-color="#0d1a26"/>
+      <stop offset="100%" stop-color="#0f2933"/>
     </linearGradient>
-    <linearGradient id="tealCard" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#357688"/>
-      <stop offset="100%" stop-color="#275c6b"/>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
     </linearGradient>
-    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="120%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#2c2b27" flood-opacity="0.08"/>
-    </filter>
-    <pattern id="dotGrid" width="28" height="28" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="#2c2b27" fill-opacity="0.06"/>
-    </pattern>
   </defs>
 
-  <!-- Base warm paper canvas -->
-  <rect width="1280" height="420" rx="18" fill="url(#bgGrad)"/>
-  <rect width="1280" height="420" rx="18" fill="url(#dotGrid)"/>
-  <rect x="1.5" y="1.5" width="1277" height="417" rx="17" fill="none" stroke="#2c2b27" stroke-opacity="0.14" stroke-width="2"/>
+  <rect width="1280" height="420" rx="20" fill="url(#bg)" stroke="#223548" stroke-width="2"/>
 
-  <!-- Left column: Brand + headline + guarantees -->
-  <g transform="translate(56, 48)">
-    <!-- N3 badge -->
-    <rect x="0" y="0" width="244" height="30" rx="15" fill="#2c2b27"/>
-    <circle cx="16" cy="15" r="4.5" fill="#70b5c7"/>
-    <text x="29" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" letter-spacing="0.8" fill="#f6f4ee">N3 · MPC-HACKS · FHIR R4B</text>
+  <!-- Left Hero Copy -->
+  <g transform="translate(56, 52)">
+    <rect x="0" y="0" width="328" height="30" rx="15" fill="rgba(45, 212, 191, 0.14)" stroke="rgba(45, 212, 191, 0.4)"/>
+    <circle cx="16" cy="15" r="4.5" fill="#2dd4bf"/>
+    <text x="30" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="1.2" fill="#5eead4">N3 · PLUG-IN CLINICAL INTELLIGENCE</text>
 
-    <!-- Title -->
-    <text x="0" y="96" font-family="Georgia, 'Times New Roman', serif" font-size="60" font-weight="700" fill="#2c2b27" letter-spacing="-1.2">MedFlow</text>
+    <text x="0" y="96" font-family="Georgia, 'Times New Roman', serif" font-size="60" font-weight="700" fill="#f8fafc">MedFlow</text>
+    <text x="0" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22" font-weight="700" fill="url(#accent)">Not another EHR. One prompt → any interface.</text>
 
-    <!-- Subtitle -->
-    <text x="0" y="136" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif" font-size="22" font-weight="500" fill="#357688">Polypharmacy decision support that never fabricates.</text>
+    <text x="0" y="176" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" fill="#cbd5e1">Copy one prompt to inject semantic clinical search, cited</text>
+    <text x="0" y="198" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" fill="#cbd5e1">polypharmacy safety &amp; PDF char-offset spans via clean DI.</text>
 
-    <text x="0" y="172" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif" font-size="15.5" fill="#5b5952">Maps any hospital DB or clinical PDF into FHIR R4B, reasons over five drug-safety</text>
-    <text x="0" y="194" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif" font-size="15.5" fill="#5b5952">sources, and drops every claim whose citation fails deterministic verification.</text>
+    <!-- Pills -->
+    <g transform="translate(0, 228)">
+      <rect x="0" y="0" width="186" height="34" rx="9" fill="#111d2b" stroke="#263b52"/>
+      <circle cx="16" cy="17" r="4.5" fill="#38bdf8"/>
+      <text x="29" y="21.5" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#e2e8f0">Semantic Clinical Search</text>
 
-    <!-- Feature pills -->
-    <g transform="translate(0, 226)">
-      <rect x="0" y="0" width="184" height="36" rx="8" fill="#ffffff" stroke="#2c2b27" stroke-opacity="0.16" stroke-width="1.5"/>
-      <circle cx="18" cy="18" r="5" fill="#448957"/>
-      <text x="32" y="22.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#2c2b27">Deterministic Verifier</text>
+      <rect x="198" y="0" width="168" height="34" rx="9" fill="#111d2b" stroke="#263b52"/>
+      <circle cx="214" cy="17" r="4.5" fill="#2dd4bf"/>
+      <text x="227" y="21.5" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#e2e8f0">Zero-Fork Agentic DI</text>
 
-      <rect x="196" y="0" width="192" height="36" rx="8" fill="#ffffff" stroke="#2c2b27" stroke-opacity="0.16" stroke-width="1.5"/>
-      <circle cx="214" cy="18" r="5" fill="#357688"/>
-      <text x="228" y="22.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#2c2b27">Agentic DI Integration</text>
-
-      <rect x="400" y="0" width="184" height="36" rx="8" fill="#ffffff" stroke="#2c2b27" stroke-opacity="0.16" stroke-width="1.5"/>
-      <circle cx="418" cy="18" r="5" fill="#c98834"/>
-      <text x="432" y="22.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#2c2b27">PDF Span Provenance</text>
+      <rect x="378" y="0" width="184" height="34" rx="9" fill="#111d2b" stroke="#263b52"/>
+      <circle cx="394" cy="17" r="4.5" fill="#fbbf24"/>
+      <text x="407" y="21.5" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#e2e8f0">PDF Span Provenance</text>
     </g>
 
-    <!-- Bottom pipeline bar -->
-    <g transform="translate(0, 290)">
-      <text x="0" y="15" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" fill="#76746c">CONNECTORS  →  FHIR R4B  →  CACHE + AUDIT  →  GEMINI + 5 SOURCES  →  VERIFIER  →  HOST UI</text>
-    </g>
+    <text x="0" y="302" font-family="ui-monospace, monospace" font-size="11.5" letter-spacing="0.6" fill="#64748b">COPY PROMPT → INJECT PROVIDER + OPENAPI PORT → ANY HOST UI UPGRADED</text>
   </g>
 
-  <!-- Right column: Live DecisionPacket visual card -->
-  <g transform="translate(716, 42)" filter="url(#cardShadow)">
-    <rect x="0" y="0" width="508" height="336" rx="14" fill="#ffffff" stroke="#2c2b27" stroke-opacity="0.16" stroke-width="1.5"/>
+  <!-- Right Graphic: Two Contrasting Host Interfaces powered by 1 MedFlow Engine -->
+  <g transform="translate(690, 44)">
+    <!-- Interface 1 (Dark Pharmacy Console) -->
+    <rect x="0" y="0" width="260" height="226" rx="12" fill="#0d1520" stroke="#2dd4bf" stroke-width="1.5"/>
+    <rect x="0" y="0" width="260" height="32" rx="12" fill="#132234"/>
+    <rect x="0" y="18" width="260" height="14" fill="#132234"/>
+    <text x="14" y="20" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#5eead4">INTERFACE #1 · PULSERX (DARK)</text>
+    <rect x="12" y="44" width="236" height="28" rx="6" fill="#070c12" stroke="#24384e"/>
+    <text x="22" y="62" font-family="ui-monospace, monospace" font-size="11" fill="#7dd3fc">🔍 "bleeding risk"</text>
+    <rect x="12" y="82" width="236" height="58" rx="8" fill="#101d2c" stroke="#24384e"/>
+    <text x="22" y="100" font-family="-apple-system, sans-serif" font-size="11.5" font-weight="700" fill="#f8fafc">Warfarin 5 mg · 94% match</text>
+    <text x="22" y="117" font-family="ui-monospace, monospace" font-size="10" fill="#fcd34d">PDF p.2 [143..183] verified ✓</text>
+    <text x="22" y="132" font-family="-apple-system, sans-serif" font-size="10" fill="#94a3b8">+ Aspirin 81 mg · DDInter Major</text>
+    <rect x="12" y="150" width="236" height="62" rx="8" fill="rgba(45,212,191,0.1)" stroke="rgba(45,212,191,0.35)"/>
+    <text x="22" y="169" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#5eead4">VERBATIM PDF SPAN</text>
+    <text x="22" y="187" font-family="ui-monospace, monospace" font-size="9.5" fill="#fde68a">Warfarin 5 mg oral Anticoagulant</text>
+    <text x="22" y="203" font-family="-apple-system, sans-serif" font-size="10" fill="#34d399">✓ Audited clinician confirmation</text>
 
-    <!-- Card Header -->
-    <rect x="0" y="0" width="508" height="48" rx="14" fill="#2c2b27"/>
-    <rect x="0" y="34" width="508" height="14" fill="#2c2b27"/>
-    <circle cx="22" cy="24" r="5" fill="#448957"/>
-    <text x="36" y="28.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600" fill="#f6f4ee">GET /patients/DEMO-001/packet</text>
-    <rect x="372" y="12" width="118" height="24" rx="12" fill="#357688"/>
-    <text x="431" y="28" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#ffffff">100% VERIFIED</text>
+    <!-- Interface 2 (Light Telehealth Triage) -->
+    <rect x="278" y="0" width="260" height="226" rx="12" fill="#faf9f6" stroke="#818cf8" stroke-width="1.5"/>
+    <rect x="278" y="0" width="260" height="32" rx="12" fill="#eef2ff"/>
+    <rect x="278" y="18" width="260" height="14" fill="#eef2ff"/>
+    <text x="292" y="20" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#4338ca">INTERFACE #2 · CAREBRIEF (LIGHT)</text>
+    <rect x="290" y="44" width="236" height="28" rx="6" fill="#ffffff" stroke="#d8d5e8"/>
+    <text x="300" y="62" font-family="ui-monospace, monospace" font-size="11" fill="#4f46e5">🔍 "anticholinergic falls"</text>
+    <rect x="290" y="82" width="236" height="58" rx="8" fill="#ffffff" stroke="#e2dff0"/>
+    <text x="300" y="100" font-family="-apple-system, sans-serif" font-size="11.5" font-weight="700" fill="#1e1b2e">Amitriptyline · AGS Beers 2023</text>
+    <text x="300" y="117" font-family="ui-monospace, monospace" font-size="10" fill="#059669">ACB Score 3 · Avoid in ≥65 ✓</text>
+    <text x="300" y="132" font-family="-apple-system, sans-serif" font-size="10" fill="#64607a">PDF p.2 [221..263] + Beers card</text>
+    <rect x="290" y="150" width="236" height="62" rx="8" fill="#fffbeb" stroke="#fcd34d"/>
+    <text x="300" y="169" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#92400e">HONEST DATA GAPS</text>
+    <text x="300" y="187" font-family="-apple-system, sans-serif" font-size="10.5" fill="#78350f">Labs &amp; Allergies absent → flagged</text>
+    <text x="300" y="202" font-family="-apple-system, sans-serif" font-size="10.5" fill="#78350f">unknown (never assumed safe)</text>
 
-    <!-- Hypothesis Card 1 -->
-    <g transform="translate(20, 66)">
-      <rect x="0" y="0" width="468" height="122" rx="10" fill="#f6f4ee" stroke="#2c2b27" stroke-opacity="0.12" stroke-width="1.2"/>
-      <rect x="14" y="12" width="66" height="21" rx="6" fill="#fbe9e7" stroke="#d9534f" stroke-opacity="0.4"/>
-      <text x="47" y="26.5" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#b42318">HIGH RISK</text>
-      <rect x="88" y="12" width="110" height="21" rx="6" fill="#e6f4ea" stroke="#448957" stroke-opacity="0.4"/>
-      <text x="143" y="26.5" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#26643a">TIER 1 · CITED</text>
-
-      <text x="14" y="55" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700" fill="#2c2b27">Warfarin + Aspirin — elevated bleeding risk</text>
-      <text x="14" y="75" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#5b5952">Concurrent anticoagulant + antiplatelet therapy cited across PDF &amp; DDInter.</text>
-
-      <!-- Citation chips -->
-      <rect x="14" y="88" width="166" height="24" rx="6" fill="#ffffff" stroke="#357688" stroke-width="1.2"/>
-      <text x="24" y="104" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#275c6b">[Med/med-warfarin] p.2</text>
-
-      <rect x="188" y="88" width="144" height="24" rx="6" fill="#ffffff" stroke="#357688" stroke-width="1.2"/>
-      <text x="198" y="104" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#275c6b">ddinter-warfarin</text>
-
-      <rect x="340" y="88" width="114" height="24" rx="6" fill="#ffffff" stroke="#357688" stroke-width="1.2"/>
-      <text x="350" y="104" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#275c6b">openfda-label</text>
-    </g>
-
-    <!-- PDF Provenance Highlight Box -->
-    <g transform="translate(20, 202)">
-      <rect x="0" y="0" width="468" height="114" rx="10" fill="#fdfaf2" stroke="#c98834" stroke-opacity="0.45" stroke-width="1.2"/>
-      <text x="14" y="23" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#8f5d1a">PDF PROVENANCE · PAGE 2 · CHARS 143..183 · VERBATIM CHECK ✓</text>
-
-      <rect x="14" y="34" width="440" height="34" rx="6" fill="#faecc8"/>
-      <text x="24" y="55.5" font-family="ui-monospace, monospace" font-size="13" font-weight="600" fill="#2c2b27">Warfarin 5 mg oral Anticoagulant Daily</text>
-
-      <text x="14" y="92" font-family="ui-monospace, monospace" font-size="11.5" fill="#5b5952">page_text[143:183] == span.snippet  # verified, no model</text>
-      <circle cx="444" cy="88" r="9" fill="#448957"/>
-      <path d="M440 88 L443 91 L449 85" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
+    <!-- Shared MedFlow Engine Bar underneath BOTH interfaces -->
+    <rect x="0" y="246" width="538" height="86" rx="12" fill="#0f2531" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="269" y="272" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#7dd3fc">SHARED MEDFLOW CORE · INJECTED VIA 1 COPY-PASTE PROMPT</text>
+    <text x="269" y="295" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">FHIR R4B · Semantic Search · RxNav · openFDA · DDInter · Beers 2023 · ACB</text>
+    <text x="269" y="316" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#5eead4">MEDFLOW_PROVIDER_MODULES  ·  Deterministic Verifier  ·  Immutable GET /audit</text>
   </g>
 </svg>

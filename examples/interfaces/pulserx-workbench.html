@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PulseRx — Pharmacy Dispensing Workbench (+ MedFlow DI)</title>
+  <style>
+    :root {
+      --bg: #080d14;
+      --panel: #0f1722;
+      --panel-2: #141f2e;
+      --border: #223044;
+      --ink: #ecf2f8;
+      --muted: #8b9bb4;
+      --cyan: #38bdf8;
+      --teal: #2dd4bf;
+      --amber: #f59e0b;
+      --red: #fb7185;
+      --green: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 22px;
+      background: #0b121c;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #041016;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .brand-name { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-tag {
+      font-size: 11px; color: var(--muted); padding: 2px 8px;
+      border: 1px solid var(--border); border-radius: 999px;
+      font-family: ui-monospace, monospace;
+    }
+    .mode-switch {
+      display: flex; align-items: center; gap: 6px;
+      background: #070b10; padding: 4px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .mode-btn {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-btn.active.before { background: #1e293b; color: #e2e8f0; }
+    .mode-btn.active.after { background: linear-gradient(90deg, #0284c7, #0d9488); color: #fff; box-shadow: 0 0 18px rgba(45, 212, 191, 0.28); }
+    .pill-injected {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(45, 212, 191, 0.12); color: var(--teal); border: 1px solid rgba(45, 212, 191, 0.35);
+    }
+    .pill-plain {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.1); color: var(--muted); border: 1px solid var(--border);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 16px;
+      padding: 16px 22px 24px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px; border-bottom: 1px solid var(--border); background: #0c1420;
+    }
+    .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .card-bd { padding: 14px 16px; }
+    .patient-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .search-box {
+      display: flex; gap: 8px; margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1; background: #070c12; color: var(--ink);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 13px; font-size: 13.5px; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--ink);
+      padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 12.5px; cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #0284c7, #0d9488); border-color: transparent; color: #fff;
+    }
+    .btn-ack {
+      background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.4); color: var(--green);
+      padding: 5px 11px; font-size: 11.5px;
+    }
+    .btn-ack.done { background: var(--green); color: #052e1e; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+    th {
+      text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 9px 10px; border-bottom: 1px solid rgba(34, 48, 68, 0.6); }
+    tr:last-child td { border-bottom: 0; }
+    .rx-badge {
+      font-family: ui-monospace, monospace; font-size: 11px; padding: 2px 7px; border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12); color: var(--cyan);
+    }
+    .empty-box {
+      padding: 22px 16px; border: 1px dashed #334155; border-radius: 10px; text-align: center; color: var(--muted);
+      background: rgba(15, 23, 34, 0.5);
+    }
+    .concept-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .concept-pill {
+      font-family: ui-monospace, monospace; font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .hit {
+      padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #0c1420; margin-bottom: 8px; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .hit:hover, .hit.selected { border-color: var(--teal); background: #102030; }
+    .hit-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .hit-title { font-weight: 700; color: #f8fafc; font-size: 13px; }
+    .score {
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(45, 212, 191, 0.15); color: var(--teal);
+    }
+    .hit-snippet { color: #cbd5e1; font-size: 12px; }
+    .hit-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .meta-tag {
+      font-family: ui-monospace, monospace; font-size: 10.5px; padding: 2px 6px; border-radius: 5px;
+      background: #172334; color: #94a3b8; border: 1px solid #26364c;
+    }
+    .meta-tag.pdf { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .inspector {
+      margin-top: 10px; padding: 12px 14px; border-radius: 10px;
+      background: #0a111a; border: 1px solid rgba(45, 212, 191, 0.4);
+    }
+    .pdf-highlight {
+      display: inline-block; margin-top: 6px; padding: 4px 9px; border-radius: 6px;
+      background: rgba(251, 191, 36, 0.2); border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a; font-family: ui-monospace, monospace; font-size: 12px;
+    }
+    .alert-card {
+      padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251, 113, 133, 0.4);
+      background: rgba(251, 113, 133, 0.08); margin-bottom: 10px;
+    }
+    .gap-bar {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.09); color: #fde68a; font-size: 11.8px; margin-bottom: 10px;
+    }
+    .flash-banner {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(8, 13, 20, 0.86); backdrop-filter: blur(6px); z-index: 999;
+    }
+    .flash-banner.show { display: flex; }
+    .flash-card {
+      padding: 22px 32px; border-radius: 16px; text-align: center;
+      background: #0f1a27; border: 1.5px solid var(--teal);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">Rx</div>
+      <span class="brand-name">PulseRx Workbench</span>
+      <span class="brand-tag">HOST INTERFACE #1 · PHARMACY DISPENSING CONSOLE</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span id="status-pill" class="pill-plain">● Plain Rx Table (No Intelligence Layer)</span>
+      <div class="mode-switch">
+        <button id="btn-before" class="mode-btn active before" onclick="setMode('before')">Before MedFlow</button>
+        <button id="btn-after" class="mode-btn after" onclick="setMode('after')">+ MedFlow Injected</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left column: Existing PulseRx Dispensing Queue -->
+    <section class="card">
+      <div class="card-hd">
+        <span class="card-title">Active Dispensing Queue · Order #RX-8841</span>
+        <span class="mono" style="font-size:11px;color:var(--muted);">PATIENT: DEMO-001 · 82F</span>
+      </div>
+      <div class="card-bd">
+        <div class="patient-strip">
+          <div>
+            <div style="font-weight:700;font-size:14px;">MRN-DEMO-001 · Discharge Fill Review</div>
+            <div style="color:var(--muted);font-size:12px;">Source: Hospital Discharge PDF + Dispensing DB</div>
+          </div>
+          <span class="rx-badge">3 ACTIVE ORDERS</span>
+        </div>
+
+        <div id="before-filter-wrap" class="search-box">
+          <input id="plain-search" class="search-input" placeholder="Keyword filter Rx table (e.g. bleeding risk)..." oninput="runPlainFilter()" />
+          <button class="btn" onclick="runPlainFilter()">Filter</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Medication</th><th>Sig</th><th>Class</th><th>Status</th></tr>
+          </thead>
+          <tbody id="rx-tbody"></tbody>
+        </table>
+        <div id="plain-empty" class="empty-box hidden" style="margin-top:10px;">
+          <div style="font-weight:700;color:#e2e8f0;margin-bottom:4px;">0 keyword matches for "<span id="plain-query-echo"></span>"</div>
+          <div style="font-size:12px;">Plain Rx table only matches literal drug names — no clinical semantics, no drug-safety graph, no PDF verification.</div>
+        </div>
+
+        <div id="medflow-packet-panel" class="hidden" style="margin-top:14px;">
+          <div id="gap-bar" class="gap-bar"></div>
+          <div id="alert-box" class="alert-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right column: MedFlow Injected Semantic Search + Provenance -->
+    <section class="card">
+      <div class="card-hd">
+        <span class="card-title" id="right-panel-title">Clinical Decision Support</span>
+        <span class="mono" id="right-panel-badge" style="font-size:11px;color:var(--muted);">NOT CONNECTED</span>
+      </div>
+      <div class="card-bd">
+        <div id="before-right" class="empty-box" style="padding:56px 24px;">
+          <div style="font-size:16px;font-weight:700;color:#cbd5e1;margin-bottom:8px;">No Semantic Search or Citation Engine</div>
+          <div style="max-width:380px;margin:0 auto 14px;font-size:12.5px;">
+            PulseRx can dispense pills, but pharmacists still open PDFs by hand and cross-check interactions manually.
+          </div>
+          <div class="mono" style="font-size:11.5px;color:var(--cyan);">
+            Paste MedFlow's integration prompt → inject DI adapter → instant capabilities
+          </div>
+        </div>
+
+        <div id="after-right" class="hidden">
+          <div class="search-box">
+            <input id="semantic-input" class="search-input" placeholder="Semantic clinical search (e.g. bleeding risk, anticholinergic falls)..." onkeydown="if(event.key==='Enter') runSemanticSearch()" />
+            <button id="semantic-go" class="btn btn-primary" onclick="runSemanticSearch()">Semantic Search</button>
+          </div>
+          <div id="concepts-row" class="concept-row"></div>
+          <div id="hits-list"></div>
+          <div id="inspector" class="inspector hidden"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="flash-banner" class="flash-banner">
+    <div class="flash-card">
+      <div class="mono" style="color:var(--teal);font-size:12px;font-weight:700;letter-spacing:0.1em;margin-bottom:6px;">MEDFLOW DEPENDENCY INJECTION ACTIVE</div>
+      <div style="font-size:22px;font-weight:800;margin-bottom:6px;">PulseRx Workbench Upgraded</div>
+      <div class="mono" style="color:#94a3b8;font-size:12px;">MEDFLOW_PROVIDER_MODULES=pulserx_provider · POST /patients/DEMO-001/search</div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const API_BASE = params.get("api") || "http://localhost:8000";
+    const API_TOKEN = params.get("token") || "medflow-demo-token";
+    const PATIENT_ID = params.get("patient") || "DEMO-001";
+
+    const ORDERS = [
+      { drug: "Warfarin 5 mg", sig: "1 tab PO daily", cls: "Anticoagulant", status: "Pending Verify" },
+      { drug: "Aspirin 81 mg", sig: "1 tab PO daily", cls: "Antiplatelet", status: "Pending Verify" },
+      { drug: "Amitriptyline 25 mg", sig: "1 tab PO QHS", cls: "TCA", status: "Pending Verify" },
+    ];
+
+    let currentMode = "before";
+    let lastPacket = null;
+
+    function renderRxTable(filter = "") {
+      const q = filter.trim().toLowerCase();
+      const rows = q ? ORDERS.filter(o => (o.drug + " " + o.sig + " " + o.cls).toLowerCase().includes(q)) : ORDERS;
+      const tbody = document.getElementById("rx-tbody");
+      tbody.innerHTML = rows.map(o => `
+        <tr>
+          <td style="font-weight:600;color:#f8fafc;">${o.drug}</td>
+          <td class="mono" style="color:#cbd5e1;">${o.sig}</td>
+          <td><span class="meta-tag">${o.cls}</span></td>
+          <td style="color:#fbbf24;font-size:12px;">● ${o.status}</td>
+        </tr>
+      `).join("");
+      const empty = document.getElementById("plain-empty");
+      if (rows.length === 0) {
+        document.getElementById("plain-query-echo").textContent = filter;
+        empty.classList.remove("hidden");
+      } else {
+        empty.classList.add("hidden");
+      }
+    }
+
+    function runPlainFilter() {
+      renderRxTable(document.getElementById("plain-search").value);
+    }
+
+    async function apiFetch(path, opts = {}) {
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...opts,
+        headers: {
+          "Authorization": `Bearer ${API_TOKEN}`,
+          "Content-Type": "application/json",
+          ...(opts.headers || {}),
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function loadPacket() {
+      const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
+      lastPacket = pkt;
+      const gaps = (pkt.data_gaps || []).slice(0, 2).join(" · ");
+      document.getElementById("gap-bar").innerHTML =
+        `<strong>⚠ Honest Data Gaps:</strong> ${gaps || "All categories verified"} — confidence downgraded automatically.`;
+      const hyp = (pkt.hypotheses || [])[0];
+      if (hyp) {
+        document.getElementById("alert-box").innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <span style="font-weight:700;color:#fda4af;">HIGH RISK · ${hyp.title}</span>
+            <button id="ack-btn" class="btn btn-ack" onclick="confirmHypothesis('${hyp.id}')">✓ Acknowledge</button>
+          </div>
+          <div style="font-size:12px;color:#e2e8f0;">${hyp.why}</div>
+        `;
+      }
+    }
+
+    async function confirmHypothesis(hypId) {
+      await apiFetch(`/hypotheses/${hypId}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ patient_id: PATIENT_ID }),
+      });
+      const btn = document.getElementById("ack-btn");
+      if (btn) {
+        btn.textContent = "✓ Audited & Confirmed";
+        btn.classList.add("done");
+      }
+    }
+
+    async function runSemanticSearch(overrideQuery) {
+      const input = document.getElementById("semantic-input");
+      if (typeof overrideQuery === "string") input.value = overrideQuery;
+      const q = input.value.trim();
+      if (!q) return;
+      const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
+        method: "POST",
+        body: JSON.stringify({ query: q, limit: 3 }),
+      });
+      document.getElementById("concepts-row").innerHTML =
+        (data.expanded_concepts || []).map(c => `<span class="concept-pill">concept: ${c}</span>`).join("") +
+        `<span class="meta-tag">${data.hits.length} cited hits / ${data.total_indexed} indexed</span>`;
+
+      const list = document.getElementById("hits-list");
+      list.innerHTML = data.hits.map((h, i) => `
+        <div class="hit" data-hit-idx="${i}" onclick="inspectHit(${i})">
+          <div class="hit-top">
+            <span class="hit-title">${h.title}</span>
+            <span class="score">${Math.round(h.score * 100)}% match</span>
+          </div>
+          <div class="hit-snippet">${h.snippet}</div>
+          <div class="hit-meta">
+            <span class="meta-tag">${h.ref}</span>
+            ${h.source_span ? `<span class="meta-tag pdf">PDF p.${h.source_span.page} · chars ${h.source_span.start}..${h.source_span.end}</span>` : `<span class="meta-tag">${h.source || h.kind}</span>`}
+          </div>
+        </div>
+      `).join("");
+      window.__lastHits = data.hits;
+    }
+
+    async function inspectHit(idx) {
+      const hit = (window.__lastHits || [])[idx];
+      if (!hit) return;
+      document.querySelectorAll(".hit").forEach(el => el.classList.remove("selected"));
+      document.querySelector(`.hit[data-hit-idx="${idx}"]`)?.classList.add("selected");
+      const box = document.getElementById("inspector");
+      box.classList.remove("hidden");
+      if (hit.kind === "resource") {
+        const [rtype, rid] = hit.ref.split("/");
+        const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
+        const sp = res.source_span || res.span || hit.source_span;
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="mono" style="color:var(--teal);font-size:11px;font-weight:700;">VERIFIED SOURCE PROVENANCE · ${hit.ref}</span>
+            <span class="mono" style="color:var(--green);font-size:11px;">✓ page_text[start:end] == snippet</span>
+          </div>
+          ${sp ? `<div class="pdf-highlight">Page ${sp.page} [${sp.start}..${sp.end}]: ${sp.snippet}</div>` : `<div style="margin-top:6px;color:#cbd5e1;">${hit.snippet}</div>`}
+        `;
+      } else {
+        const ev = await apiFetch(`/evidence/${hit.ref}`);
+        box.innerHTML = `
+          <div class="mono" style="color:var(--cyan);font-size:11px;font-weight:700;margin-bottom:4px;">EXTERNAL KNOWLEDGE CARD · ${ev.source}</div>
+          <div style="color:#e2e8f0;font-size:12.5px;">${ev.snippet}</div>
+          ${ev.ref_url ? `<div class="mono" style="margin-top:6px;font-size:11px;color:var(--teal);">${ev.ref_url}</div>` : ""}
+        `;
+      }
+    }
+
+    async function setMode(mode, flash = false) {
+      currentMode = mode;
+      const beforeBtn = document.getElementById("btn-before");
+      const afterBtn = document.getElementById("btn-after");
+      beforeBtn.classList.toggle("active", mode === "before");
+      afterBtn.classList.toggle("active", mode === "after");
+
+      if (flash && mode === "after") {
+        const fb = document.getElementById("flash-banner");
+        fb.classList.add("show");
+        await new Promise(r => setTimeout(r, 950));
+        fb.classList.remove("show");
+      }
+
+      const isAfter = mode === "after";
+      document.getElementById("status-pill").className = isAfter ? "pill-injected" : "pill-plain";
+      document.getElementById("status-pill").textContent = isAfter
+        ? "● MedFlow DI Active · Semantic Search + Verifier"
+        : "● Plain Rx Table (No Intelligence Layer)";
+      document.getElementById("before-filter-wrap").classList.toggle("hidden", isAfter);
+      document.getElementById("before-right").classList.toggle("hidden", isAfter);
+      document.getElementById("after-right").classList.toggle("hidden", !isAfter);
+      document.getElementById("medflow-packet-panel").classList.toggle("hidden", !isAfter);
+      document.getElementById("right-panel-title").textContent = isAfter
+        ? "MedFlow Semantic Clinical Search · Live API"
+        : "Clinical Decision Support";
+      document.getElementById("right-panel-badge").textContent = isAfter
+        ? "POST /patients/DEMO-001/search"
+        : "NOT CONNECTED";
+      document.getElementById("right-panel-badge").style.color = isAfter ? "var(--teal)" : "var(--muted)";
+
+      if (isAfter) {
+        renderRxTable("");
+        await loadPacket();
+      }
+    }
+
+    renderRxTable("");
+    if (params.get("mode") === "after") {
+      setMode("after").then(() => {
+        const q = params.get("q");
+        if (q) runSemanticSearch(q).then(() => inspectHit(0));
+      });
+    }
+    window.medflowDemo = { setMode, runSemanticSearch, inspectHit, confirmHypothesis };
+  </script>
+</body>
+</html>

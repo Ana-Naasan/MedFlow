@@ -99,3 +99,49 @@ class HypothesisDismissResponse(BaseModel):
     id: str
     status: str
     dismissed_ids: list[str]
+
+
+class SemanticSearchRequest(BaseModel):
+    query: str = Field(..., min_length=1, description="Natural-language clinical search query.")
+    limit: int = Field(
+        default=8, ge=1, le=25, description="Maximum number of cited hits to return."
+    )
+
+
+class SemanticSearchHit(BaseModel):
+    id: str = Field(..., description="Stable hit identifier (FHIR ref or evidence card id).")
+    kind: Literal["resource", "evidence"] = Field(
+        ..., description="Whether the hit resolves to a patient FHIR resource or evidence card."
+    )
+    ref: str = Field(..., description="Resolvable citation ref (ResourceType/id or evidence_id).")
+    title: str = Field(..., description="Short clinical display title for the matched record.")
+    snippet: str = Field(..., description="Grounded text excerpt from the underlying record/card.")
+    score: float = Field(..., ge=0.0, le=1.0, description="Normalized semantic relevance score.")
+    matched_concepts: list[str] = Field(
+        default_factory=list,
+        description="Clinical concepts linking the natural-language query to this cited record.",
+    )
+    source: str | None = Field(
+        default=None,
+        description="Origin source (e.g. 'PDF', 'DDInter', 'AGS Beers Criteria 2023').",
+    )
+    ref_url: str | None = Field(
+        default=None, description="External reference URL when the hit is an evidence card."
+    )
+    source_span: Span | None = Field(
+        default=None,
+        description="Verified PDF page and char-offset span when the hit is document-sourced.",
+    )
+
+
+class SemanticSearchResponse(BaseModel):
+    patient_id: str
+    query: str
+    expanded_concepts: list[str] = Field(
+        default_factory=list,
+        description="Clinical concepts expanded from the query for cross-source semantic recall.",
+    )
+    hits: list[SemanticSearchHit] = Field(default_factory=list)
+    total_indexed: int = Field(
+        ..., description="Total patient resources and evidence cards searched."
+    )
