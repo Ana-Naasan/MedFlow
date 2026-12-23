@@ -153,6 +153,87 @@ def test_hypothesis_status_is_scoped_per_patient() -> None:
         assert all(h["status"] == "pending" for h in demo.json()["hypotheses"])
 
 
+def test_group_dismiss_persists_all_dismissed_ids_across_cache_hit_and_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every sibling ID in dismissed_ids returns status='dismissed' on cache HIT
+    and after a forced POST /refresh, while unrelated hypotheses stay pending."""
+    import backend.app.api.packet as packet_mod
+    from backend.app.dtos import Citation, DecisionPacket, Hypothesis
+
+    async def _grouped_packet(_db: object, patient_id: str) -> dict[str, object]:
+        return DecisionPacket(
+            patient_id=patient_id,
+            summary_markdown="Grouped differential",
+            hypotheses=[
+                Hypothesis(
+                    id="hyp-g1",
+                    title="Bleeding risk A",
+                    why="May be associated with warfarin and aspirin.",
+                    severity="high",
+                    confidence="medium",
+                    group="drug:warfarin+aspirin;risk:bleeding",
+                    citations=[Citation(kind="resource", ref="Patient/DEMO-001", label="Patient")],
+                ),
+                Hypothesis(
+                    id="hyp-g2",
+                    title="Bleeding risk B",
+                    why="May be associated with overlapping bleeding risk.",
+                    severity="moderate",
+                    confidence="medium",
+                    group="drug:warfarin+aspirin;risk:bleeding",
+                    citations=[Citation(kind="resource", ref="Patient/DEMO-001", label="Patient")],
+                ),
+                Hypothesis(
+                    id="hyp-other",
+                    title="Anticholinergic burden",
+                    why="May be associated with amitriptyline.",
+                    severity="moderate",
+                    confidence="medium",
+                    group="drug:amitriptyline;risk:anticholinergic",
+                    citations=[Citation(kind="resource", ref="Patient/DEMO-001", label="Patient")],
+                ),
+            ],
+        ).model_dump()
+
+    monkeypatch.setattr(packet_mod, "_build_packet_body", _grouped_packet)
+
+    with TestClient(app) as client:
+        initial = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert initial.status_code == 200
+        assert all(h["status"] == "pending" for h in initial.json()["hypotheses"])
+
+        dismiss = client.post(
+            "/hypotheses/hyp-g1/dismiss",
+            json={"patient_id": "DEMO-001"},
+            headers=_auth_headers(),
+        )
+        assert dismiss.status_code == 200
+        dismissed_ids = set(dismiss.json()["dismissed_ids"])
+        assert dismissed_ids == {"hyp-g1", "hyp-g2"}
+
+        hit = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert hit.status_code == 200
+        assert hit.headers["x-cache"] == "HIT"
+        hit_statuses = {h["id"]: h["status"] for h in hit.json()["hypotheses"]}
+        assert hit_statuses == {
+            "hyp-g1": "dismissed",
+            "hyp-g2": "dismissed",
+            "hyp-other": "pending",
+        }
+
+        ref = client.post("/patients/DEMO-001/refresh", headers=_auth_headers())
+        assert ref.status_code == 200
+        after = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert after.status_code == 200
+        after_statuses = {h["id"]: h["status"] for h in after.json()["hypotheses"]}
+        assert after_statuses == {
+            "hyp-g1": "dismissed",
+            "hyp-g2": "dismissed",
+            "hyp-other": "pending",
+        }
+
+
 def test_patient_and_evidence_citations_resolve() -> None:
     with TestClient(app) as client:
         patient_response = client.get(
