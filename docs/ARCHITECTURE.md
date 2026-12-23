@@ -37,7 +37,9 @@ clean `502`.
 
 > See [CONNECTORS.md](CONNECTORS.md) for the schema-agnostic connector contract,
 > the per-institution Postgres mappers, char-offset provenance spans, and how to add
-> a new source type.
+> a new source type — or [AGENTIC_INTEGRATION.md](AGENTIC_INTEGRATION.md) to wire
+> MedFlow into any external software via copy-paste agentic dependency injection
+> (`MEDFLOW_PROVIDER_MODULES` / `create_app(providers=...)`).
 
 ### 2. FHIR R4B subset + flattener (`backend/app/fhir/`)
 
@@ -85,6 +87,11 @@ evidence-card ids. Then two **model-free** gates run:
   (one bad citation taints the whole hypothesis).
 - `verify_packet` re-checks every surviving citation against the live cache and enforces
   PDF-quote integrity (`page_text[start:end] == span.snippet`).
+- `semantic_search` (`backend/app/reasoning/search.py`, exposed via `POST /patients/{patient_id}/search`)
+  expands natural-language clinician queries across clinical concept clusters (anticoagulation &
+  bleeding, anticholinergic/geriatric Beers & ACB, cardiovascular rhythm, renal/metabolic,
+  drug-drug interactions) and ranks only resolvable, PII-stripped FHIR resources (preserving
+  verified PDF spans) and cached evidence cards — audited on every call.
 
 Confidence tiers are assigned from the *source*, never self-reported. When zero
 hypotheses survive, the packet abstains ("no well-supported explanation found") rather

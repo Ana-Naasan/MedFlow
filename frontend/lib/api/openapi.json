@@ -227,6 +227,64 @@
         }
       }
     },
+    "/patients/{patient_id}/search": {
+      "post": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Patient Record",
+        "description": "Run audited, cited semantic clinical search over cached FHIR R4B records and evidence.",
+        "operationId": "search_patient_record_patients__patient_id__search_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Patient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/connectors": {
       "get": {
         "tags": [
@@ -878,6 +936,161 @@
           "resource_count"
         ],
         "title": "IntakeResponse"
+      },
+      "SemanticSearchHit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable hit identifier (FHIR ref or evidence card id)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "resource",
+              "evidence"
+            ],
+            "title": "Kind",
+            "description": "Whether the hit resolves to a patient FHIR resource or evidence card."
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "Resolvable citation ref (ResourceType/id or evidence_id)."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Short clinical display title for the matched record."
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet",
+            "description": "Grounded text excerpt from the underlying record/card."
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "description": "Normalized semantic relevance score."
+          },
+          "matched_concepts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Concepts",
+            "description": "Clinical concepts linking the natural-language query to this cited record."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Origin source (e.g. 'PDF', 'DDInter', 'AGS Beers Criteria 2023')."
+          },
+          "ref_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Url",
+            "description": "External reference URL when the hit is an evidence card."
+          },
+          "source_span": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Span"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified PDF page and char-offset span when the hit is document-sourced."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "ref",
+          "title",
+          "snippet",
+          "score"
+        ],
+        "title": "SemanticSearchHit"
+      },
+      "SemanticSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Query",
+            "description": "Natural-language clinical search query."
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 25.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Maximum number of cited hits to return.",
+            "default": 8
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "SemanticSearchRequest"
+      },
+      "SemanticSearchResponse": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "title": "Patient Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "expanded_concepts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expanded Concepts",
+            "description": "Clinical concepts expanded from the query for cross-source semantic recall."
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticSearchHit"
+            },
+            "type": "array",
+            "title": "Hits"
+          },
+          "total_indexed": {
+            "type": "integer",
+            "title": "Total Indexed",
+            "description": "Total patient resources and evidence cards searched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_id",
+          "query",
+          "total_indexed"
+        ],
+        "title": "SemanticSearchResponse"
       },
       "Span": {
         "properties": {

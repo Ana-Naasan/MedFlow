@@ -1,172 +1,186 @@
-# MedFlow
+<p align="center">
+  <a href="#watch-the-demo">
+    <img src="docs/media/n3-medflow-banner.gif" alt="N3 MedFlow: copy one prompt to inject semantic clinical search, cited polypharmacy safety, and verbatim PDF provenance into two completely different interfaces." width="100%">
+  </a>
+</p>
 
-**Polypharmacy decision support that never fabricates.** MedFlow ingests a patient's
-record from heterogeneous medical-institution sources, normalizes everything into a
-unified FHIR R4 subset, and runs a reasoning core that surfaces **cited, tiered
-hypotheses** about the patient's medications, interactions, conditions, and symptoms.
+<h1 align="center">MedFlow</h1>
 
-> **Core guarantee:** every clinical claim surfaced to the clinician carries a
-> **resolvable citation** to a real source, and a **deterministic verifier** drops any
-> hypothesis whose citations don't resolve. Nothing fabricated reaches the UI. The
-> system gathers and connects evidence; the clinician decides.
+<p align="center"><strong>Not another EHR. Copy one prompt to inject semantic clinical search &amp; zero-fabrication safety into any interface.</strong></p>
 
-⚠️ Research / demonstration software on **synthetic data only**, **not a medical
-device** and **not for clinical use**. See [DISCLAIMER.md](DISCLAIMER.md).
+<p align="center">
+  <a href="#watch-the-demo">Watch the demo</a> ·
+  <a href="#agentic-integration">Copy-paste prompt</a> ·
+  <a href="examples/interfaces/README.md">Two live interfaces</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/CONNECTORS.md">Connectors</a> ·
+  <a href="#quick-start">Quick start</a>
+</p>
+
+<p align="center">
+  <code>N3 · MPC-Hacks</code> ·
+  <code>Agentic DI</code> ·
+  <code>Semantic Clinical Search</code> ·
+  <code>FHIR R4B</code> ·
+  <code>Deterministic Verifier</code> ·
+  <code>100% Core Coverage</code>
+</p>
+
+MedFlow is **not a clinic management system**. It is a **plug-in, zero-fabrication clinical intelligence engine** that attaches to **any existing software interface** — pharmacy consoles, telehealth portals, hospital EHRs, or triage apps — by **copy-pasting a single prompt** into your coding agent.
+
+The agent connects to MedFlow's architecture, injects a read-only connector via **dependency injection** (zero edits to MedFlow core), and equips your interface with:
+
+- **Semantic clinical search (`POST /patients/{id}/search`)** — natural-language queries like `"bleeding risk"` or `"anticholinergic falls"` expand across clinical concepts and retrieve cited FHIR R4B facts, PDF spans, and drug-safety cards where keyword filters return zero matches.
+- **Zero-fabrication decision support (`GET /patients/{id}/packet`)** — Gemini reasoning over five drug-safety knowledge sources (`RxNav`, `openFDA`, `DDInter`, `AGS Beers 2023`, `ACB`), gated by a **deterministic, model-free verifier** that drops any claim whose citation fails to resolve.
+- **Verbatim PDF char-offset provenance** — every document citation checks `page_text[start:end] == snippet` before rendering a highlight.
+- **Honest data gaps & immutable audit trails** — missing categories report as *unknown* (never *safe*), and every search, citation read, and clinician decision writes an audited event.
+
+> ⚠️ Research and demonstration software on **synthetic data only**. **Not a medical device** and **not for clinical use.** See [DISCLAIMER.md](DISCLAIMER.md).
 
 ---
 
-## Highlights
+## Watch the demo
 
-- **Schema-agnostic connectors over any database.** One `PostgresProvider` class
-  normalizes two deliberately-divergent institution schemas (a normalized one-table-per-resource
-  schema and a flat legacy single-table one) into the *same* FHIR R4B subset, selected by
-  a constructor argument. Adding a source is a small, registered provider.
-- **Cited, verifier-gated reasoning that cannot fabricate.** Every surfaced hypothesis must
-  cite `[ResourceType/id]` patient tags or evidence-card ids; a deterministic, no-model
-  **verifier re-checks every citation against the cache** and drops any hypothesis whose
-  citations don't resolve. If nothing survives, the packet abstains.
-- **Multi-source ingestion.** Five registered connectors across four classes: a mock FHIR
-  server, a clinical PDF, an HL7v2 ADT message, and two Postgres institutions, each
-  validating to a 6-resource FHIR R4B subset at its boundary.
-- **Char-offset provenance for documents.** PDF citations carry a page plus exact
-  `start`/`end` offsets and the verbatim snippet, with a `page_text[start:end] == snippet`
-  invariant the verifier can re-check before a quote is trusted.
-- **Five drug-safety knowledge sources.** RxNav (RxNorm resolution), openFDA (adverse
-  events + labels), DDInter (drug-drug interactions), Beers (AGS 2023 potentially-inappropriate
-  medications, age-gated ≥65), and ACB (anticholinergic cognitive burden) supply the
-  citable evidence cards.
-- **Honest about absence.** Coverage is computed per advertised capability, audit events are
-  written on every read, and safety-critical data gaps downgrade hypothesis confidence rather
-  than asserting safety from absence.
+<p align="center">
+  <a href="docs/media/demo.mp4">
+    <img src="docs/media/demo-poster.jpg" alt="Click to watch the MedFlow demo: copy one prompt, inject via DI, and upgrade two completely different interfaces with live semantic clinical search and verified provenance." width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <strong><a href="docs/media/demo.mp4">Watch full demo video (MP4, 1280×720)</a></strong> ·
+  <a href="examples/interfaces/README.md">Run both interfaces locally</a> ·
+  <a href="docs/media/architecture-di.svg">Agentic DI diagram (SVG)</a>
+</p>
+
+**Prompt → Live Integration across two completely different interfaces in under 40 seconds:**
+
+1. **Copy-paste prompt → Agentic DI** — paste one prompt from this repo into a coding agent; it generates a read-only `Provider` (`MEDFLOW_PROVIDER_MODULES`), binds a typed OpenAPI `ClinicalIntelligencePort` into the host DI container, and leaves MedFlow core untouched.
+2. **Interface #1 — [PulseRx Workbench](examples/interfaces/pulserx-workbench.html)** *(dark pharmacy dispensing console)* — plain Rx keyword filter returns `0 matches` for `"bleeding risk"` → after injection, live `POST /patients/DEMO-001/search` instantly ranks `Warfarin 5 mg` (PDF Page 2 verbatim span `143..183`), `Aspirin 81 mg`, and `DDInter Major`, with one-click audited acknowledgment.
+3. **Interface #2 — [CareBrief Triage](examples/interfaces/carebrief-triage.html)** *(light telehealth pre-visit portal)* — completely different UI and workflow; the **exact same prompt** unlocks semantic search for `"anticholinergic falls"` → `Amitriptyline`, `AGS Beers Criteria 2023` (ACB score 3), and honest data-gap flags.
+4. **Side-by-side live finale ([`split-showcase.html`](examples/interfaces/split-showcase.html))** — both interfaces running concurrently over one MedFlow engine with a live `GET /audit` event ticker.
+
+---
+
+## Agentic integration
+
+Paste this prompt into a coding agent (Claude Code, Codex, Cursor, Windsurf, Antigravity) open inside **any target repository** to inject MedFlow's capabilities via clean dependency injection:
+
+```text
+Integrate N3 MedFlow (https://github.com/Ana-Naasan/MedFlow) into this codebase via clean dependency injection so our interface gains verified semantic clinical search and zero-fabrication polypharmacy decision support without forking MedFlow core.
+
+1. Inspect this repo (language, framework, DI container, DB/ORM/API layer, auth, search bar, and clinical entities) and read MedFlow's contracts:
+   - Provider contract: backend/app/providers/base.py (`Provider`, `Capability`, `FetchResult`, `Provenance`, `HealthStatus`)
+   - Dynamic DI loader: backend/app/providers/loader.py (`MEDFLOW_PROVIDER_MODULES`, `register_providers(register)`, `register_providers_map`) and `create_app(providers=...)` in backend/app/main.py
+   - Reference template & SQL example: docs/examples/custom_provider_template.py, backend/app/providers/postgres.py
+   - 6-resource FHIR R4B boundary & OpenAPI contract: backend/app/fhir/validate.py, backend/app/dtos.py, frontend/lib/api/openapi.json
+
+2. Inbound DI (Host Data -> MedFlow):
+   - Implement a read-only `<Host>Provider(Provider)` normalizing our records into MedFlow's 6-resource FHIR R4B searchset bundle (`Patient`, `MedicationStatement`, `Condition`, `Observation`, `AllergyIntolerance`, `Procedure`).
+   - Enforce read-only access (`BEGIN READ ONLY` + SELECT-only role for SQL, or read-only API scopes). Declare exact `Capability` flags; never fabricate "none" for absent data. Attach `Provenance.span` (`page`, `start`, `end`, `snippet`) for document sources.
+   - Expose `def register_providers(register)` and wire it via `MEDFLOW_PROVIDER_MODULES` (sidecar) or `create_app(providers=...)` (in-process Python).
+
+3. Outbound DI (MedFlow Capabilities -> This Interface):
+   - Define a host-native `ClinicalIntelligencePort` interface + `MedFlowAdapter` (typed from `openapi.json`, Bearer `DEV_TOKEN` from env, graceful degradation if unreachable) and register it in our DI container.
+   - Wire into our existing UI:
+     * Semantic clinical search: `POST /patients/{patient_id}/search` (ranked cited hits, expanded concepts, PDF span highlights)
+     * Multi-source intake & verified packet: `POST /intake`, `GET /patients/{patient_id}/packet` (`hypotheses`, `data_gaps`, `completeness`, `X-Cache`)
+     * Clickable citation resolution: `GET /patients/{patient_id}/resource/{resource_type}/{resource_id}` + `GET /evidence/{evidence_id}`
+     * Audited clinician decisions & observability: `POST /hypotheses/{id}/confirm|dismiss`, `GET /connectors`, `GET /audit`
+
+4. Preserve every MedFlow invariant: never bypass `verify_packet`, never render uncited hypotheses, never strip `data_gaps`, never send PII (name/address/phone/next-of-kin) into reasoning, and never auto-apply directives.
+
+5. Add contract & integration tests proving FHIR R4B validation, DI wiring, semantic search, citation resolution, and graceful degradation, then run our full test/lint/typecheck suite.
+```
+
+<p align="center">
+  <img src="docs/media/architecture-di.svg" alt="Two-way Agentic Dependency Injection architecture connecting any host interface to MedFlow core." width="100%">
+</p>
+
+See **[docs/AGENTIC_INTEGRATION.md](docs/AGENTIC_INTEGRATION.md)** for Docker Compose / FastAPI / TypeScript DI recipes, verification checklist, and **[docs/examples/custom_provider_template.py](docs/examples/custom_provider_template.py)**.
+
+---
 
 ## How it works
 
+```text
+ host sources           normalize           cache + index           capabilities                serve via DI
+┌──────────────┐       ┌──────────┐       ┌───────────────┐       ┌─────────────────────┐      ┌────────────────────┐
+│ Host SQL DB  │       │ FHIR R4B │       │ JSONB Cache   │       │ Semantic Search     │      │ ANY Host Interface │
+│ EHR / FHIR   │ ────► │ 6-res    │ ────► │ + Immutable   │ ────► │ + Gemini + 5 Sources│ ───► │ • PulseRx Console  │
+│ Clinical PDF │  DI   │ subset   │       │   Audit + TTL │       │ + Deterministic     │ Open │ • CareBrief Triage │
+│ Custom API   │       │ (+ spans)│       │ + PII Strip   │       │   Citation Verifier │ API  │ • Your Existing UI │
+└──────────────┘       └──────────┘       └───────────────┘       └─────────────────────┘      └────────────────────┘
+                                                                             ▲
+                                                           RxNav · openFDA · DDInter · Beers 2023 · ACB
 ```
- connectors            normalize            cache              reason                verify              serve
-┌───────────┐        ┌──────────┐       ┌──────────┐      ┌────────────┐       ┌─────────────┐      ┌──────────┐
-│ mock-FHIR │        │ FHIR R4B │       │ Postgres │      │  Gemini    │       │deterministic│      │ FastAPI  │
-│ Postgres  │  ───►  │  subset  │ ───►  │  cache   │ ───► │ reasoning  │ ───►  │  verifier   │ ───► │ /packet  │ ───► Next.js UI
-│ PDF       │        │(validated│       │ + audit  │      │ over tagged│       │ (drops un-  │      │  + chips │
-│ HL7v2     │        │ + spans) │       │ TTL      │      │ flattening │       │ resolvable) │      │          │
-└───────────┘        └──────────┘       └──────────┘      └────────────┘       └─────────────┘      └──────────┘
-                                                                ▲
-                                              knowledge: RxNav · openFDA · DDInter · Beers · ACB
-```
 
-1. **Connectors** (a read-only provider registry) fetch a patient from a mock FHIR
-   server, two deliberately-different institution Postgres schemas, a clinical PDF, or
-   an HL7v2 ADT message. Each validates to a 6-resource **FHIR R4B subset** at its
-   boundary and records char-offset provenance spans where the source is a document.
-2. The record is **cached** in Postgres (JSONB, one row per resource) with TTL
-   refresh-on-read and an **audit event written on every read**.
-3. A deterministic **flattener** renders the cached record to markdown where *every
-   line is tagged* `[ResourceType/id]`. Raw FHIR JSON is never sent to the model.
-4. A single **Gemini reasoning** call consumes that tagged context plus knowledge
-   **evidence cards** and returns structured hypotheses that cite `[ResourceType/id]`
-   tags and evidence-card ids.
-5. The **verifier** (no model involved) drops any hypothesis whose patient citation
-   isn't in the cache, whose knowledge citation isn't a fetched card, or whose PDF
-   quote doesn't appear verbatim in the source text. This is the anti-hallucination
-   guarantee.
-6. The surviving, cited hypotheses are served as a **`DecisionPacket`** and rendered as
-   cards with clickable citation chips that resolve to the underlying source.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
-[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) for the knowledge datasets and provenance.
-
-## Repository layout
-
-- **`backend/`**: FastAPI service holding the FHIR subset + flattener, the connector/provider
-  registry, the Postgres cache + audit, the knowledge layer (RxNav / openFDA / DDInter /
-  Beers / ACB), the reasoning core + verifier, and the typed API. Python 3.12.
-- **`frontend/`**: Next.js 16 + TypeScript clinician UI (TanStack Query + a typed
-  `openapi-fetch` client) that renders the decision packet and resolves citations.
-- **`docker-compose.yml`**: Postgres services for the app database plus the two
-  seeded institutions (`institution_a`, `institution_b`).
-- **`docs/`**: architecture, data sources, and deployment guides.
+---
 
 ## Quick start
 
-**Prerequisites:** Python 3.12, Node 22, Docker (for the Postgres layer).
+**Prerequisites:** Python 3.12+ (Docker & Node optional).
+
+### Option A — Try the two live interfaces in 10 seconds (zero Docker)
 
 ```bash
-# 1. Configure environment
-cp .env.example .env          # then set DEV_TOKEN; GOOGLE_GENAI_API_KEY / OPENFDA_API_KEY
-                              # are optional (the reasoning + knowledge layers degrade
-                              # gracefully without them).
-
-# 2. Start the database layer (app DB + the two seeded institutions)
-docker compose up -d
-
-# 3. Backend
+# 1. Start MedFlow engine (built-in SQLite)
 make backend-install
-make backend-test                       # full suite + the core coverage gate
-cd backend && uvicorn app.main:app --reload   # http://localhost:8000  (/docs for Swagger)
+DEV_TOKEN=medflow-demo-token .venv/bin/uvicorn backend.app.main:app --port 8000
 
-# 4. Frontend (in a second terminal)
-cd frontend && npm install
-npm run dev                             # http://localhost:3001
+# 2. Serve both example host interfaces (in a second terminal)
+python3 -m http.server 3000 --directory examples/interfaces
 ```
 
-`make test` and `make lint` run both sides. The backend serves OpenAPI at `/docs`; the
-frontend's typed client is generated from that contract via `npm run gen:api`.
+Open **`http://localhost:3000/split-showcase.html`** (or [`pulserx-workbench.html`](examples/interfaces/pulserx-workbench.html) and [`carebrief-triage.html`](examples/interfaces/carebrief-triage.html)) and toggle **Before MedFlow** ↔ **+ MedFlow Injected**.
+
+### Option B — Full multi-institution Postgres stack + test suites
+
+```bash
+cp .env.example .env          # set DEV_TOKEN (GOOGLE_GENAI_API_KEY / OPENFDA_API_KEY optional)
+docker compose up -d          # starts app_db + seeded institution_a (:5433) + institution_b (:5434)
+make backend-install
+make test                     # backend 100% core coverage gate + frontend vitest suite
+make lint                     # ruff + black + eslint + tsc
+```
+
+---
 
 ## API surface
 
-| Endpoint | Purpose |
+| Endpoint | Capability |
 |---|---|
-| `GET /patients/{id}/packet` | The `DecisionPacket`, cited hypotheses + data gaps + cache status (`X-Cache` header) |
-| `GET /patients/{id}/resource/{type}/{fhir_id}` | Resolve a patient-fact citation (with `source_span` when PDF-sourced) |
-| `GET /evidence/{card_id}` | Resolve a knowledge citation to its snippet + reference URL |
-| `POST /patients/{id}/refresh` | Force a connector re-pull |
-| `POST /intake` | Ingest a patient from a registered connector |
+| `POST /patients/{patient_id}/search` | Cited **semantic clinical search** across FHIR R4B resources, PDF spans, and drug-safety cards (audited) |
+| `GET /patients/{patient_id}/packet` | Verified `DecisionPacket` (hypotheses, citations, `data_gaps`, `completeness`, `X-Cache`) |
+| `GET /patients/{patient_id}/resource/{resource_type}/{resource_id}` | Resolve a patient-fact citation (includes verified PDF `source_span`) |
+| `GET /evidence/{evidence_id}` | Resolve a knowledge citation to its clinical snippet and source URL |
+| `POST /intake` · `POST /patients/{patient_id}/refresh` | Ingest or re-pull a patient from any built-in or DI-injected connector |
 | `POST /hypotheses/{id}/confirm` \| `/dismiss` | Record an audited clinician decision |
-| `GET /patients` · `GET /connectors` · `GET /audit` | Roster, live connector health + capabilities, audit log |
+| `GET /patients` · `GET /connectors` · `GET /audit` · `GET /health` | Roster, live connector capability/latency probes, immutable audit log, backend health |
 
-All write/decision endpoints require a bearer **`DEV_TOKEN`** (rendered in Swagger's
-*Authorize*). The authenticated token's subject is recorded as the audit `actor`.
+All clinical endpoints require `Authorization: Bearer <DEV_TOKEN>` (hashed subject logged as audit `actor`).
 
-## Security & data posture
+---
 
-- **Synthetic data only.** No real PHI anywhere in the repo or the reasoning path.
-- **Read-only institutions.** Postgres access uses a `SELECT`-only role plus
-  `SET TRANSACTION READ ONLY`; no connector exposes a write method.
-- **Data minimization.** Reasoning keys on MRN and derives age from DOB; name, address,
-  phone, and next-of-kin are never pulled into the reasoning context.
-- **No secrets in the repo.** `.env.example` holds `PLACEHOLDER`s; real values live only
-  in a local, git-ignored `.env`.
+## Repository layout
 
-## Scope & limitations
+- **`backend/`** — Embeddable FastAPI intelligence engine: FHIR R4B subset + PII flattener, read-only connector registry + dynamic DI loader (`MEDFLOW_PROVIDER_MODULES`), cache + immutable audit, semantic clinical search, 5-source drug-safety knowledge layer, Gemini reasoning + deterministic verifier, and OpenAPI contract guard.
+- **`examples/interfaces/`** — Two contrasting host interfaces ([PulseRx](examples/interfaces/pulserx-workbench.html) dark pharmacy console & [CareBrief](examples/interfaces/carebrief-triage.html) light telehealth portal + [split showcase](examples/interfaces/split-showcase.html)) upgraded live via MedFlow's API.
+- **`docs/`** — [Agentic Integration & DI guide](docs/AGENTIC_INTEGRATION.md), [custom provider template](docs/examples/custom_provider_template.py), [architecture](docs/ARCHITECTURE.md), [connectors](docs/CONNECTORS.md), [capabilities](docs/CAPABILITIES.md), [data sources](docs/DATA_SOURCES.md), and [media assets](docs/media/README.md).
+- **`frontend/`** — Optional reference Next.js 16 + TypeScript host workspace demonstrating generated `openapi-fetch` client bindings (`frontend/lib/api/openapi.json`).
+- **`docker-compose.yml`** — Postgres services for the app database plus two deliberately divergent seeded hospital schemas (`institution_a`, `institution_b`).
 
-MedFlow is a focused, working demonstration of *cited, verifier-gated* clinical reasoning, not a complete product. Known boundaries, stated honestly:
+---
 
-- **HL7v2 connector is a scaffold**: it parses ADT PID demographics into a `Patient`
-  and openly self-advertises as partial; `AL1`→`AllergyIntolerance` mapping is not yet
-  implemented.
-- **PDF extraction is deterministic** (`pdfplumber` text layer + frozen char-offset
-  spans). There is no LLM-based extraction and no OCR for scanned/image-only PDFs.
-- **Geriatric rules are Beers-only** (AGS 2023). STOPP/START criteria are not included.
-- **The differential is model-driven.** The breadth of entity-pair reasoning
-  (drug↔symptom, drug↔drug, drug↔age, …) emerges from the prompt and the knowledge
-  sources; the *verifier* guarantees that whatever surfaces is cited and resolvable, but
-  exhaustive pair coverage is not enforced.
-- **Single-process cache.** Idempotent upsert + advisory-lock refresh are implemented;
-  a production deployment would harden these for true multi-writer concurrency.
+## Security & scope
 
-## Documentation
+- **Synthetic data only.** No real PHI anywhere in the repository or demo media.
+- **Read-only institution access.** SQL connectors execute inside `BEGIN READ ONLY` with a `SELECT`-only role; no connector exposes a write path.
+- **Data minimization.** Reasoning and semantic indexing strip name, address, phone, and next-of-kin via `reasoning_view`.
+- **Known boundaries:** `HL7v2Provider` is a self-advertised PID-only scaffold; `PDFProvider` uses deterministic text-layer extraction (no OCR); geriatric rules cover AGS Beers 2023 (not STOPP/START).
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components and data flow
-- [docs/CONNECTORS.md](docs/CONNECTORS.md): the provider registry, the supported source types, and how to add a connector
-- [docs/CAPABILITIES.md](docs/CAPABILITIES.md): the knowledge sources, the cache + audit model, and the citation/verifier guarantees
-- [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md): knowledge datasets, licenses, provenance
-- [docs/DEPLOY.md](docs/DEPLOY.md): container build + Google Cloud Run deployment
-- [CONTRIBUTING.md](CONTRIBUTING.md): branching, PRs, and the test policy
-- [DISCLAIMER.md](DISCLAIMER.md): safety and intended-use notice
+---
 
 ## License
 
-MedFlow is released under the **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0
-International License (CC BY-NC-SA 4.0)](LICENSE)**. You are free to use, share, and build
-on it, provided you **give credit to MedFlow as the source**, **don't use it for commercial
-purposes** (i.e. to make money), and **license your own versions under these same terms**.
-For a commercial arrangement, contact the copyright holder.
+MedFlow is released under the **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)](LICENSE)**.

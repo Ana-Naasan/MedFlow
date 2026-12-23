@@ -14,6 +14,12 @@ from backend.app.providers.base import (
     Provider,
 )
 from backend.app.providers.hl7v2 import HL7v2Provider
+from backend.app.providers.loader import (
+    PROVIDER_MODULES_ENV,
+    ProviderLoadError,
+    load_provider_modules,
+    register_providers_map,
+)
 from backend.app.providers.mock_fhir import MockFHIRProvider
 from backend.app.providers.pdf import PDFProvider, TextSpan
 from backend.app.providers.postgres import PostgresProvider
@@ -57,10 +63,14 @@ __all__ = [
     "MockFHIRProvider",
     "PDFProvider",
     "PostgresProvider",
+    "PROVIDER_MODULES_ENV",
     "Provider",
+    "ProviderLoadError",
     "Provenance",
     "TextSpan",
     "build",
     "list_connectors",
+    "load_provider_modules",
     "register",
+    "register_providers_map",
 ]

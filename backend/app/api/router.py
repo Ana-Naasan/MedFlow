@@ -11,10 +11,12 @@ from backend.app.api.packet import (
 from backend.app.api.packet import (
     router as packet_router,
 )
+from backend.app.api.search import search_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
 api_router.include_router(packet_router)
+api_router.include_router(search_router)
 api_router.include_router(connectors_router)
 api_router.include_router(evidence_router)
 api_router.include_router(audit_router)
