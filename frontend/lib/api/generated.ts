@@ -301,6 +301,13 @@ export interface components {
             /** Confidence */
             confidence: string;
             /**
+             * Status
+             * @description Persisted clinician review status for this hypothesis.
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "confirmed" | "dismissed";
+            /**
              * Group
              * @description Stable cross-reference key for dismiss-similar.
              */

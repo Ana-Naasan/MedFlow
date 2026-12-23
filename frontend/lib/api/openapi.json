@@ -730,6 +730,17 @@
             "type": "string",
             "title": "Confidence"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "Persisted clinician review status for this hypothesis.",
+            "default": "pending"
+          },
           "group": {
             "anyOf": [
               {

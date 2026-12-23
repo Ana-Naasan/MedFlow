@@ -38,19 +38,36 @@ export function HypothesisCard({
   citations,
   actions,
 }: HypothesisCardProps) {
+  const status = hypothesis.status ?? "pending"
+  const isConfirmed = status === "confirmed"
+  const isDismissed = status === "dismissed"
+
   return (
     <article
       data-hypothesis-id={hypothesis.id}
+      data-hypothesis-status={status}
       tabIndex={0}
       aria-label={hypothesis.title}
       // Surface the review shortcuts to assistive tech (the visible KeyboardHint
       // is sighted-only): j/k move · c ack · d dismiss · Enter open citation.
       aria-keyshortcuts="j k c d Enter"
-      className="rounded-lg border border-border bg-bg-surface p-5 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
+      className={`rounded-lg border border-border bg-bg-surface p-5 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 ${isDismissed ? "opacity-70" : ""}`}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Hypothesis · {hypothesis.id}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Hypothesis · {hypothesis.id}
+        </p>
+        {isConfirmed && (
+          <span className="rounded-full bg-[color-mix(in_oklch,var(--success)_14%,transparent)] px-2.5 py-0.5 text-xs font-medium text-[var(--success)]">
+            Acknowledged
+          </span>
+        )}
+        {isDismissed && (
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            Dismissed
+          </span>
+        )}
+      </div>
 
       <h3 className="mt-1 text-base font-semibold leading-snug text-foreground">
         {hypothesis.title}

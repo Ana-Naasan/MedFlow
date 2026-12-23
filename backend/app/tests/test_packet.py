@@ -86,6 +86,73 @@ def test_dismiss_served_packet_hypothesis_returns_unprefixed_ids() -> None:
     assert served_id in body["dismissed_ids"]
 
 
+def test_confirm_and_dismiss_status_survive_cache_hit_and_forced_refresh() -> None:
+    """Confirm and dismiss statuses are overlaid at response time on GET /packet,
+    kept in packet.hypotheses, and survive both cache HIT and forced REFRESH."""
+    with TestClient(app) as client:
+        # Initial load: both DEMO-001 hypotheses start pending.
+        initial = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert initial.status_code == 200
+        hyps = initial.json()["hypotheses"]
+        assert len(hyps) == 2
+        assert all(h["status"] == "pending" for h in hyps)
+        h_confirm, h_dismiss = hyps[0]["id"], hyps[1]["id"]
+
+        # Confirm first hypothesis and dismiss second hypothesis.
+        c_resp = client.post(
+            f"/hypotheses/{h_confirm}/confirm",
+            json={"patient_id": "DEMO-001"},
+            headers=_auth_headers(),
+        )
+        d_resp = client.post(
+            f"/hypotheses/{h_dismiss}/dismiss",
+            json={"patient_id": "DEMO-001"},
+            headers=_auth_headers(),
+        )
+        assert c_resp.status_code == 200
+        assert d_resp.status_code == 200
+
+        # Cached HIT read reflects both statuses and retains the dismissed item.
+        hit = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert hit.status_code == 200
+        assert hit.headers["x-cache"] == "HIT"
+        hit_statuses = {h["id"]: h["status"] for h in hit.json()["hypotheses"]}
+        assert hit_statuses == {h_confirm: "confirmed", h_dismiss: "dismissed"}
+
+        # Forced REFRESH rebuilds cached packet; persisted statuses still survive.
+        ref = client.post("/patients/DEMO-001/refresh", headers=_auth_headers())
+        assert ref.status_code == 200
+        assert ref.headers["x-cache"] == "REFRESH"
+
+        after_refresh = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert after_refresh.status_code == 200
+        after_statuses = {h["id"]: h["status"] for h in after_refresh.json()["hypotheses"]}
+        assert after_statuses == {h_confirm: "confirmed", h_dismiss: "dismissed"}
+
+
+def test_hypothesis_status_is_scoped_per_patient() -> None:
+    """Confirming hyp-001 for pat-001 must not affect another patient sharing id hyp-001."""
+    with TestClient(app) as client:
+        first = client.get("/patients/pat-001/packet", headers=_auth_headers())
+        assert first.status_code == 200
+        hyp_id = first.json()["hypotheses"][0]["id"]
+
+        resp = client.post(
+            f"/hypotheses/{hyp_id}/confirm",
+            json={"patient_id": "pat-001"},
+            headers=_auth_headers(),
+        )
+        assert resp.status_code == 200
+
+        # Confirm pat-001 now reflects confirmed on cache HIT.
+        pat_hit = client.get("/patients/pat-001/packet", headers=_auth_headers())
+        assert pat_hit.json()["hypotheses"][0]["status"] == "confirmed"
+
+        # DEMO-001 remains unaffected (all pending).
+        demo = client.get("/patients/DEMO-001/packet", headers=_auth_headers())
+        assert all(h["status"] == "pending" for h in demo.json()["hypotheses"])
+
+
 def test_patient_and_evidence_citations_resolve() -> None:
     with TestClient(app) as client:
         patient_response = client.get(

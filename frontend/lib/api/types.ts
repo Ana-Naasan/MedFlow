@@ -39,12 +39,15 @@ export interface Citation {
  * associated — consider reviewing"). `severity`/`confidence` are
  * source-derived tiers rendered as badges; do not editorialize them.
  */
+export type HypothesisStatus = "pending" | "confirmed" | "dismissed";
+
 export interface Hypothesis {
   id: string;
   title: string;
   why: string;
   severity: string;
   confidence: string;
+  status?: HypothesisStatus;
   group?: string | null;
   citations: Citation[];
 }
