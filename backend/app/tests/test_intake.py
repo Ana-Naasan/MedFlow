@@ -35,8 +35,7 @@ def test_post_intake_returns_201_and_patient_id():
     assert "patient_id" in body
     assert body["status"] == "registered"
     assert body["resource_count"] > 0
-    assert isinstance(body["hypothesis_ids"], list)
-    assert len(body["hypothesis_ids"]) > 0
+    assert body["hypothesis_ids"] == []
 
 
 def test_intake_audit_actor_is_token_subject():
@@ -108,8 +107,8 @@ def test_post_intake_unknown_connector_returns_404():
 
 
 def test_reintake_same_patient_is_idempotent():
-    """Re-running intake for the same patient_id yields identical hypothesis ids
-    (deterministic) and creates no duplicate hypothesis rows."""
+    """Re-running intake for the same patient_id persists the same resources
+    idempotently without seeding unsupported hypotheses or duplicating rows."""
     with TestClient(app) as client:
         first = client.post(
             "/intake",
@@ -134,19 +133,20 @@ def test_reintake_same_patient_is_idempotent():
 
         async def _rows():
             async with factory() as session:
-                result = await session.execute(
+                hyps = await session.execute(
                     select(HypothesisRecord).where(HypothesisRecord.patient_id == "reintake-pat")
                 )
-                return result.scalars().all()
+                resources = await repo.list_patient_resources(session, patient_id="reintake-pat")
+                return hyps.scalars().all(), resources
 
-        rows = asyncio.run(_rows())
+        hyp_rows, resource_rows = asyncio.run(_rows())
 
     assert first.status_code == 201
     assert second.status_code == 201
-    first_ids = first.json()["hypothesis_ids"]
-    second_ids = second.json()["hypothesis_ids"]
-    assert first_ids and first_ids == second_ids  # deterministic, stable across re-intake
-    assert len(rows) == len(first_ids)  # no duplicate hypothesis rows
+    assert first.json()["hypothesis_ids"] == []
+    assert second.json()["hypothesis_ids"] == []
+    assert hyp_rows == []
+    assert len(resource_rows) == first.json()["resource_count"] == second.json()["resource_count"]
 
 
 def test_intake_resources_are_resolvable_as_citations():
@@ -333,6 +333,9 @@ def test_intake_institution_db_unreachable_returns_502(monkeypatch: pytest.Monke
         def acquire(self):
             raise OSError("connection refused")
 
+        def terminate(self) -> None:
+            pass
+
     monkeypatch.setattr(
         "backend.app.api.intake.build_connector",
         lambda _name: PostgresProvider(dsn="postgresql://x", institution="a", pool=_BrokenPool()),
@@ -382,6 +385,9 @@ def test_intake_institution_a_persists_and_resolves_patient(monkeypatch: pytest.
         def acquire(self) -> _Acquire:
             return _Acquire()
 
+        def terminate(self) -> None:
+            pass
+
     monkeypatch.setattr(
         "backend.app.api.intake.build_connector",
         lambda _name: PostgresProvider(dsn="postgresql://x", institution="a", pool=_Pool()),
@@ -429,3 +435,101 @@ def test_post_intake_writes_audit_event():
         events = asyncio.run(_check())
     assert len(events) == 1
     assert events[0].event_type == "intake_registered"
+
+
+def test_intake_no_medications_packet_has_no_fake_hypothesis_or_med_coverage():
+    """A known demographics-only patient (hl7v2) gets no seeded aspirin hypothesis
+    on /intake and honest completeness (Medications documented=False) on /packet."""
+    with TestClient(app) as client:
+        intake = client.post(
+            "/intake",
+            json={
+                "connector": "hl7v2",
+                "source_patient_id": "PAT001",
+                "patient_id": "no-meds-001",
+            },
+            headers=_HEADERS,
+        )
+        assert intake.status_code == 201, intake.text
+        assert intake.json()["hypothesis_ids"] == []
+        assert intake.json()["resource_count"] == 1
+
+        pkt = client.get("/patients/no-meds-001/packet", headers=_HEADERS)
+        assert pkt.status_code == 200, pkt.text
+        body = pkt.json()
+        assert body["hypotheses"] == []
+        assert "Renal function labs missing" not in body["data_gaps"]
+        completeness = {c["category"]: c["documented"] for c in body["completeness"]}
+        assert completeness["Patient"] is True
+        assert completeness["Medications"] is False
+
+
+def test_intake_mock_fhir_unknown_patient_returns_404_not_demo_001():
+    """An unknown patient ID on mock-fhir returns 404 (distinct from unknown
+    connector 404 and outage 502) and never silently imports DEMO-001."""
+    with TestClient(app) as client:
+        before = [p["id"] for p in client.get("/patients", headers=_HEADERS).json()]
+        resp = client.post(
+            "/intake",
+            json={
+                "connector": "mock-fhir",
+                "source_patient_id": "UNKNOWN-999",
+                "patient_id": "unknown-intake-999",
+            },
+            headers=_HEADERS,
+        )
+        after = [p["id"] for p in client.get("/patients", headers=_HEADERS).json()]
+
+    assert resp.status_code == 404
+    assert "Patient not found" in resp.json()["detail"]
+    assert after == before
+
+
+def test_intake_postgres_missing_patient_returns_404_distinct_from_502(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A confirmed missing patient in Postgres maps to 404, distinct from a 502 outage."""
+    from typing import Any
+
+    from backend.app.providers.postgres import PostgresProvider
+
+    class _Txn:
+        async def __aenter__(self) -> _Txn:
+            return self
+
+        async def __aexit__(self, *_: Any) -> bool:
+            return False
+
+    class _Conn:
+        def transaction(self, **_: Any) -> _Txn:
+            return _Txn()
+
+        async def fetchrow(self, *_: Any):
+            return None
+
+    class _Acquire:
+        async def __aenter__(self) -> _Conn:
+            return _Conn()
+
+        async def __aexit__(self, *_: Any) -> bool:
+            return False
+
+    class _Pool:
+        def acquire(self) -> _Acquire:
+            return _Acquire()
+
+        def terminate(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "backend.app.api.intake.build_connector",
+        lambda _name: PostgresProvider(dsn="postgresql://x", institution="a", pool=_Pool()),
+    )
+    with TestClient(app) as client:
+        resp = client.post(
+            "/intake",
+            json={"connector": "institution-a", "source_patient_id": "NO-SUCH-PT"},
+            headers=_HEADERS,
+        )
+    assert resp.status_code == 404
+    assert "Patient not found" in resp.json()["detail"]

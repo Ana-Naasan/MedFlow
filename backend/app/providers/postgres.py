@@ -20,6 +20,7 @@ from backend.app.providers.base import (
     Capability,
     ConnectorDataError,
     ConnectorError,
+    ConnectorPatientNotFound,
     ConnectorUnavailable,
     FetchResult,
     HealthStatus,
@@ -448,7 +449,7 @@ async def _fetch_raw_a(conn, patient_id: str) -> tuple[dict, dict[str, list[dict
         patient_id,
     )
     if patient is None:
-        raise ConnectorDataError(f"Patient {patient_id!r} not found in institution A")
+        raise ConnectorPatientNotFound(f"Patient {patient_id!r} not found in institution A")
 
     diagnoses = await conn.fetch(
         "SELECT diagnosis_id, patient_id, icd10_code, description, status"
@@ -492,7 +493,7 @@ async def _fetch_raw_b(conn, patient_id: str) -> tuple[dict, list[dict]]:
         patient_id,
     )
     if pt is None:
-        raise ConnectorDataError(f"Patient {patient_id!r} not found in institution B")
+        raise ConnectorPatientNotFound(f"Patient {patient_id!r} not found in institution B")
 
     events = await conn.fetch(
         "SELECT event_id, pt_ref, event_class, code, code_system,"

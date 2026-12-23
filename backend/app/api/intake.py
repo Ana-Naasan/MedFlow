@@ -8,11 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.auth import require_dev_token
 from backend.app.cache import repo
-from backend.app.cache.store import build_packet
 from backend.app.dtos import IntakeRequest, IntakeResponse
 from backend.app.fhir.validate import validate_fhir_resource
 from backend.app.observability import get_logger, log_partial_fetch
-from backend.app.providers import ConnectorNotFound
+from backend.app.providers import ConnectorNotFound, ConnectorPatientNotFound
 from backend.app.providers.base import ConnectorError
 from backend.app.providers.registry import build as build_connector
 
@@ -63,11 +62,20 @@ async def post_intake(
 
     try:
         result = await provider.fetch_patient(body.source_patient_id)
+    except ConnectorPatientNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Patient not found: {exc}",
+        ) from exc
     except ConnectorError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Connector error: {exc}",
         ) from exc
+    finally:
+        aclose = getattr(provider, "aclose", None)
+        if callable(aclose):
+            await aclose()
 
     # FHIR-01/02: validate each fetched resource against the R4B subset at the trust
     # boundary and persist only the valid ones, so a misbehaving (non-mock) connector
@@ -145,20 +153,9 @@ async def post_intake(
             resource_id=patient_id,
         )
 
-    packet = build_packet(patient_id)
+    # Intake only ingests validated resources; verified hypotheses are generated
+    # and persisted when /packet runs reasoning + citation verification.
     hypothesis_ids: list[str] = []
-    for hyp in packet.hypotheses:
-        # Deterministic id (patient + packet hypothesis id) so re-running intake
-        # for the same patient updates the row instead of minting a duplicate.
-        hyp_id = f"{patient_id}:{hyp.id}"
-        await repo.upsert_hypothesis(
-            db,
-            id=hyp_id,
-            patient_id=patient_id,
-            title=hyp.title,
-            group=hyp.group,
-        )
-        hypothesis_ids.append(hyp_id)
 
     await repo.write_audit_event(
         db,

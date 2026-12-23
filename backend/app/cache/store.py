@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from copy import deepcopy
 
 from backend.app.dtos import CategoryCompleteness, Citation, DecisionPacket, Hypothesis
 from backend.app.fhir.data_gaps import (
     apply_gap_downgrades,
     compute_data_gaps,
+    coverage_state,
     gap_fhir_types,
 )
 
@@ -163,10 +165,68 @@ STATIC_PATIENTS: dict[str, dict[str, object]] = {
 }
 
 
-def build_packet(patient_id: str) -> DecisionPacket:
+def build_packet(
+    patient_id: str,
+    resources: Sequence[dict[str, object]] | None = None,
+) -> DecisionPacket:
     if patient_id == "DEMO-001":
         return _build_demo_001_packet()
-    return _build_default_packet(patient_id)
+    if patient_id == "pat-001":
+        return _build_default_packet(patient_id)
+    return _build_resource_scaffold(patient_id, resources or ())
+
+
+_COMPLETENESS_CATEGORIES: tuple[tuple[str, str, str], ...] = (
+    ("Patient", "Patient", "Patient demographics not documented"),
+    (
+        "Medications",
+        "MedicationStatement",
+        "No medication documentation found — verify current regimen",
+    ),
+    (
+        "Conditions",
+        "Condition",
+        "No condition documentation found — request discharge summary",
+    ),
+    ("Labs", "Observation", "No structured lab results available"),
+    (
+        "Allergies",
+        "AllergyIntolerance",
+        "Allergy history not provided — verify with patient",
+    ),
+    ("Procedures", "Procedure", "Procedure history not available"),
+)
+
+
+def _build_resource_scaffold(
+    patient_id: str,
+    resources: Sequence[dict[str, object]],
+) -> DecisionPacket:
+    """Build an honest, resource-derived scaffold for non-static patients.
+
+    Carries no canned hypotheses or hardcoded data gaps; completeness reflects
+    only the FHIR resource types actually present in the patient's record.
+    """
+    resource_list = list(resources)
+    completeness: list[CategoryCompleteness] = []
+    for label, fhir_type, missing_note in _COMPLETENESS_CATEGORIES:
+        state = coverage_state(fhir_type, resource_list)
+        documented = state != "not_documented"
+        completeness.append(
+            CategoryCompleteness(
+                category=label,
+                documented=documented,
+                gap_note=None if documented else missing_note,
+            )
+        )
+    return DecisionPacket(
+        patient_id=patient_id,
+        summary_markdown="",
+        hypotheses=[],
+        data_gaps=[],
+        completeness=completeness,
+        cache_status="HIT",
+    )
 
 
 def _build_demo_001_packet() -> DecisionPacket:

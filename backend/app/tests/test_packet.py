@@ -478,25 +478,21 @@ def test_packet_includes_completeness() -> None:
     assert "documented" in first
 
 
-def test_packet_for_unknown_patient_serves_no_unresolvable_citation() -> None:
-    # A non-static patient's default scaffold hardcodes a Patient/pat-001 citation
-    # that does NOT resolve for them. The fallback must run it through the
-    # cache-authoritative gate and abstain — never serve an unresolvable citation.
+def test_packet_and_refresh_for_unknown_patient_return_404_without_polluting_roster() -> None:
+    # An unknown patient ID must return 404 (never 200 with a cached empty
+    # DecisionPacket) and must not add the nonexistent ID to GET /patients.
     with TestClient(app) as client:
-        resp = client.get("/patients/ghost-patient/packet", headers=_auth_headers())
-        assert resp.status_code == 200
-        body = resp.json()
-        for hyp in body["hypotheses"]:
-            for citation in hyp["citations"]:
-                if citation["kind"] == "resource":
-                    rtype, _, rid = citation["ref"].partition("/")
-                    res = client.get(
-                        f"/patients/ghost-patient/resource/{rtype}/{rid}",
-                        headers=_auth_headers(),
-                    )
-                    assert res.status_code == 200, f"unresolvable citation {citation['ref']}"
-    # The scaffold's only hypothesis cites Patient/pat-001 → dropped → abstains.
-    assert body["hypotheses"] == []
+        before = [p["id"] for p in client.get("/patients", headers=_auth_headers()).json()]
+        pkt_resp = client.get("/patients/ghost-patient/packet", headers=_auth_headers())
+        refresh_resp = client.post("/patients/ghost-patient/refresh", headers=_auth_headers())
+        after = [p["id"] for p in client.get("/patients", headers=_auth_headers()).json()]
+
+    assert pkt_resp.status_code == 404
+    assert "Patient not found" in pkt_resp.json()["detail"]
+    assert refresh_resp.status_code == 404
+    assert "Patient not found" in refresh_resp.json()["detail"]
+    assert after == before
+    assert "ghost-patient" not in after
 
 
 def test_list_patients_and_refresh() -> None:

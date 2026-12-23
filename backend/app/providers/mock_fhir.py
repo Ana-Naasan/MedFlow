@@ -8,6 +8,7 @@ validated bundle is written there automatically.
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,12 +18,15 @@ import httpx
 from backend.app.providers.base import (
     Capability,
     ConnectorDataError,
+    ConnectorPatientNotFound,
     ConnectorUnavailable,
     FetchResult,
     HealthStatus,
     Provenance,
     Provider,
 )
+
+_SAFE_PATIENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 _BASE_URL = "https://hapi.fhir.org/baseR4"
 _SEEDS_DIR = Path(__file__).parent.parent / "seeds"
@@ -230,15 +234,25 @@ class MockFHIRProvider(Provider):
         self._snapshot_path = snapshot_path  # None → per-patient discovery via _find_snapshot
 
     async def fetch_patient(self, patient_id: str) -> FetchResult:
-        snap = self._snapshot_path or self._find_snapshot(patient_id)
-        if snap.exists():
-            return self._load_snapshot(patient_id, snap)
-        return await self._fetch_live(patient_id)
+        if self._snapshot_path is not None:
+            if self._snapshot_path.exists():
+                return self._load_snapshot(patient_id, self._snapshot_path)
+            return await self._fetch_live(patient_id)
+        snap = self._find_snapshot(patient_id)
+        if snap is None:
+            raise ConnectorPatientNotFound(f"Patient {patient_id!r} not found in mock-fhir")
+        return self._load_snapshot(patient_id, snap)
 
-    def _find_snapshot(self, patient_id: str) -> Path:
-        """Return per-patient snapshot path if present, otherwise the default snapshot."""
+    def _find_snapshot(self, patient_id: str) -> Path | None:
+        """Return the matching local snapshot path, or None if unknown."""
+        if not _SAFE_PATIENT_ID_RE.match(patient_id) or ".." in patient_id:
+            return None
         candidate = _SEEDS_DIR / f"{patient_id}_fhir_snapshot.json"
-        return candidate if candidate.exists() else _DEFAULT_SNAPSHOT
+        if candidate.exists():
+            return candidate
+        if patient_id == "DEMO-001" and _DEFAULT_SNAPSHOT.exists():
+            return _DEFAULT_SNAPSHOT
+        return None
 
     async def health_check(self) -> HealthStatus:
         t0 = time.monotonic()
