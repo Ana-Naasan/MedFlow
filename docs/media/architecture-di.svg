@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 580" width="1280" height="580" role="img" aria-label="MedFlow Agentic Dependency Injection Architecture">
+  <defs>
+    <linearGradient id="canvasBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f6f4ee"/>
+      <stop offset="100%" stop-color="#eef3f5"/>
+    </linearGradient>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#357688"/>
+    </marker>
+    <marker id="arrowInk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2c2b27"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3d7d52"/>
+    </marker>
+    <filter id="softShadow" x="-5%" y="-5%" width="110%" height="112%">
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#2c2b27" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="580" rx="16" fill="url(#canvasBg)"/>
+  <rect x="1" y="1" width="1278" height="578" rx="15" fill="none" stroke="#2c2b27" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="36" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1" fill="#357688">AGENTIC DEPENDENCY INJECTION ARCHITECTURE</text>
+  <text x="36" y="72" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="700" fill="#2c2b27">Paste One Prompt → Connect Any Clinical Software to MedFlow</text>
+
+  <!-- COLUMN 1: HOST SOFTWARE -->
+  <g transform="translate(36, 102)" filter="url(#softShadow)">
+    <rect x="0" y="0" width="308" height="398" rx="14" fill="#ffffff" stroke="#2c2b27" stroke-opacity="0.18" stroke-width="1.5"/>
+    <rect x="0" y="0" width="308" height="44" rx="14" fill="#2c2b27"/>
+    <rect x="0" y="30" width="308" height="14" fill="#2c2b27"/>
+    <text x="18" y="28" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#f6f4ee">1. Any Host Software Repo</text>
+
+    <!-- Copy-paste prompt box -->
+    <g transform="translate(16, 60)">
+      <rect x="0" y="0" width="276" height="78" rx="10" fill="#fdf6e7" stroke="#c98834" stroke-width="1.4"/>
+      <text x="12" y="23" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#8f5d1a">COPY-PASTE INTEGRATION PROMPT</text>
+      <text x="12" y="44" font-family="-apple-system, sans-serif" font-size="12.5" fill="#2c2b27">Coding agent inspects host DB/API,</text>
+      <text x="12" y="62" font-family="-apple-system, sans-serif" font-size="12.5" fill="#2c2b27">DI container &amp; clinical UI surfaces.</text>
+    </g>
+
+    <!-- Host DB/API -->
+    <g transform="translate(16, 154)">
+      <rect x="0" y="0" width="276" height="98" rx="10" fill="#f6f4ee" stroke="#2c2b27" stroke-opacity="0.15" stroke-width="1.2"/>
+      <text x="12" y="24" font-family="-apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#2c2b27">Host Data Sources (Read-Only)</text>
+      <text x="12" y="46" font-family="-apple-system, sans-serif" font-size="12" fill="#5b5952">• Postgres / MySQL / SQL Server</text>
+      <text x="12" y="65" font-family="-apple-system, sans-serif" font-size="12" fill="#5b5952">• EHR REST / FHIR / HL7v2 Feeds</text>
+      <text x="12" y="84" font-family="-apple-system, sans-serif" font-size="12" fill="#5b5952">• Clinical PDFs &amp; Discharge Notes</text>
+    </g>
+
+    <!-- Host DI Container -->
+    <g transform="translate(16, 268)">
+      <rect x="0" y="0" width="276" height="114" rx="10" fill="#eaf3f6" stroke="#357688" stroke-opacity="0.45" stroke-width="1.3"/>
+      <text x="12" y="24" font-family="-apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#1e4f5c">Host DI Container &amp; UI</text>
+      <text x="12" y="45" font-family="ui-monospace, monospace" font-size="11" fill="#275c6b">ClinicalDecisionSupportPort</text>
+      <text x="12" y="64" font-family="-apple-system, sans-serif" font-size="12" fill="#3a4c52">Bound via FastAPI Depends / NestJS /</text>
+      <text x="12" y="81" font-family="-apple-system, sans-serif" font-size="12" fill="#3a4c52">Spring / Go DI / React Query hooks.</text>
+      <text x="12" y="101" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#275c6b">Graceful degradation if offline.</text>
+    </g>
+  </g>
+
+  <!-- ARROW 1: Host -> MedFlow (Inbound DI) -->
+  <path d="M 344 294 C 384 294, 396 194, 444 194" fill="none" stroke="#357688" stroke-width="2.5" marker-end="url(#arrowTeal)"/>
+  <g transform="translate(350, 144)">
+    <rect x="0" y="0" width="96" height="38" rx="7" fill="#ffffff" stroke="#357688" stroke-width="1.3"/>
+    <text x="48" y="16" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#275c6b">INBOUND DI</text>
+    <text x="48" y="30" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#5b5952">Provider ABC</text>
+  </g>
+
+  <!-- COLUMN 2: MEDFLOW CORE -->
+  <g transform="translate(454, 102)" filter="url(#softShadow)">
+    <rect x="0" y="0" width="424" height="398" rx="14" fill="#ffffff" stroke="#357688" stroke-width="2"/>
+    <rect x="0" y="0" width="424" height="44" rx="14" fill="#357688"/>
+    <rect x="0" y="30" width="424" height="14" fill="#357688"/>
+    <text x="18" y="28" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#ffffff">2. MedFlow Core (Zero-Fork Sidecar or In-Process)</text>
+
+    <!-- Step A: Provider Registry + Loader -->
+    <g transform="translate(16, 60)">
+      <rect x="0" y="0" width="392" height="64" rx="9" fill="#f6f4ee" stroke="#2c2b27" stroke-opacity="0.16"/>
+      <text x="14" y="23" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#275c6b">MEDFLOW_PROVIDER_MODULES  |  create_app(providers=...)</text>
+      <text x="14" y="45" font-family="-apple-system, sans-serif" font-size="12" fill="#2c2b27">Injects read-only &lt;Host&gt;Provider → 6-resource FHIR R4B validator</text>
+    </g>
+
+    <line x1="212" y1="124" x2="212" y2="144" stroke="#2c2b27" stroke-width="2" marker-end="url(#arrowInk)"/>
+
+    <!-- Step B: Cache + PII Flattener -->
+    <g transform="translate(16, 148)">
+      <rect x="0" y="0" width="392" height="62" rx="9" fill="#f6f4ee" stroke="#2c2b27" stroke-opacity="0.16"/>
+      <text x="14" y="23" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#2c2b27">JSONB Cache + Immutable Audit + PII Flattener</text>
+      <text x="14" y="44" font-family="-apple-system, sans-serif" font-size="12" fill="#5b5952">TTL refresh-on-read · strips name/address · tags [ResourceType/id]</text>
+    </g>
+
+    <line x1="212" y1="210" x2="212" y2="230" stroke="#2c2b27" stroke-width="2" marker-end="url(#arrowInk)"/>
+
+    <!-- Step C: Gemini + 5 Knowledge Sources -->
+    <g transform="translate(16, 234)">
+      <rect x="0" y="0" width="392" height="66" rx="9" fill="#eaf3f6" stroke="#357688" stroke-opacity="0.4"/>
+      <text x="14" y="23" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#1e4f5c">Gemini Reasoning + 5 Drug-Safety Sources</text>
+      <text x="14" y="45" font-family="ui-monospace, monospace" font-size="11.5" fill="#275c6b">RxNav · openFDA · DDInter · AGS Beers 2023 · ACB</text>
+    </g>
+
+    <line x1="212" y1="300" x2="212" y2="320" stroke="#3d7d52" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+
+    <!-- Step D: Deterministic Verifier -->
+    <g transform="translate(16, 324)">
+      <rect x="0" y="0" width="392" height="58" rx="9" fill="#e8f5ec" stroke="#3d7d52" stroke-width="1.6"/>
+      <text x="14" y="23" font-family="-apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#1e5631">Deterministic Verifier Gate (No Model)</text>
+      <text x="14" y="43" font-family="-apple-system, sans-serif" font-size="11.5" fill="#2d633f">Drops unresolvable citations &amp; bad PDF spans; abstains on 0 survivors</text>
+    </g>
+  </g>
+
+  <!-- ARROW 2: MedFlow -> Capabilities -->
+  <line x1="878" y1="352" x2="942" y2="352" stroke="#3d7d52" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+
+  <!-- ARROW 3: Capabilities -> Host DI Container (clean arc below Box 2) -->
+  <path d="M 1098 500 L 1098 524 C 1098 544, 1082 546, 1054 546 L 234 546 C 204 546, 190 538, 190 510 L 190 508" fill="none" stroke="#3d7d52" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#arrowGreen)"/>
+  <rect x="546" y="532" width="244" height="28" rx="14" fill="#e8f5ec" stroke="#3d7d52" stroke-width="1.3"/>
+  <text x="668" y="550" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#1e5631">OUTBOUND DI · TYPED OPENAPI</text>
+
+  <!-- COLUMN 3: CAPABILITIES DELIVERED -->
+  <g transform="translate(952, 102)" filter="url(#softShadow)">
+    <rect x="0" y="0" width="292" height="398" rx="14" fill="#ffffff" stroke="#3d7d52" stroke-width="1.8"/>
+    <rect x="0" y="0" width="292" height="44" rx="14" fill="#2c6340"/>
+    <rect x="0" y="30" width="292" height="14" fill="#2c6340"/>
+    <text x="18" y="28" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#ffffff">3. Capabilities Unlocked</text>
+
+    <g transform="translate(16, 60)">
+      <rect x="0" y="0" width="260" height="58" rx="8" fill="#f6f4ee"/>
+      <text x="12" y="22" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#2c2b27">Verified Decision Packets</text>
+      <text x="12" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#357688">GET /patients/{id}/packet</text>
+    </g>
+
+    <g transform="translate(16, 128)">
+      <rect x="0" y="0" width="260" height="58" rx="8" fill="#f6f4ee"/>
+      <text x="12" y="22" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#2c2b27">Clickable Citation Chips</text>
+      <text x="12" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#357688">/resource/...  &amp;  /evidence/{id}</text>
+    </g>
+
+    <g transform="translate(16, 196)">
+      <rect x="0" y="0" width="260" height="58" rx="8" fill="#f6f4ee"/>
+      <text x="12" y="22" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#2c2b27">Honest Data-Gap Signals</text>
+      <text x="12" y="42" font-family="-apple-system, sans-serif" font-size="11.5" fill="#5b5952">Missing categories downgrade tier</text>
+    </g>
+
+    <g transform="translate(16, 264)">
+      <rect x="0" y="0" width="260" height="58" rx="8" fill="#f6f4ee"/>
+      <text x="12" y="22" font-family="-apple-system, sans-serif" font-size="13" font-weight="700" fill="#2c2b27">Clinician Confirm / Dismiss</text>
+      <text x="12" y="42" font-family="ui-monospace, monospace" font-size="11" fill="#357688">POST /hypotheses/{id}/confirm</text>
+    </g>
+
+    <g transform="translate(16, 332)">
+      <rect x="0" y="0" width="260" height="52" rx="8" fill="#e8f5ec"/>
+      <text x="12" y="21" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#1e5631">Live Health &amp; Audit Trail</text>
+      <text x="12" y="40" font-family="ui-monospace, monospace" font-size="11" fill="#2d633f">GET /connectors  ·  GET /audit</text>
+    </g>
+  </g>
+</svg>

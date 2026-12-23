@@ -37,7 +37,9 @@ def test_local_dev_origin_3000_is_allowed() -> None:
 
 def test_deployed_cloud_run_frontend_origin_is_allowed() -> None:
     # The deployed frontend is matched by regex so it works across revisions.
-    origin = "https://umraa-frontend-abc123-uc.a.run.app"
-    response = _preflight(origin)
-
-    assert response.headers.get("access-control-allow-origin") == origin
+    for origin in (
+        "https://medflow-frontend-abc123-uc.a.run.app",
+        "https://umraa-frontend-abc123-uc.a.run.app",
+    ):
+        response = _preflight(origin)
+        assert response.headers.get("access-control-allow-origin") == origin

@@ -11,4 +11,4 @@ def test_health_smoke() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["service"] == "umraa-backend"
+    assert payload["service"] == "medflow-backend"

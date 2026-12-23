@@ -26,8 +26,9 @@ const sourceSans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "MedFlow — Virtual care for every employee",
-  description: "Clinical-grade care, calmly delivered.",
+  title: "MedFlow — Cited Polypharmacy Decision Support",
+  description:
+    "Zero-fabrication clinical decision support backed by resolvable citations and a deterministic verifier.",
 };
 
 export default function RootLayout({

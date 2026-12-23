@@ -37,7 +37,9 @@ clean `502`.
 
 > See [CONNECTORS.md](CONNECTORS.md) for the schema-agnostic connector contract,
 > the per-institution Postgres mappers, char-offset provenance spans, and how to add
-> a new source type.
+> a new source type — or [AGENTIC_INTEGRATION.md](AGENTIC_INTEGRATION.md) to wire
+> MedFlow into any external software via copy-paste agentic dependency injection
+> (`MEDFLOW_PROVIDER_MODULES` / `create_app(providers=...)`).
 
 ### 2. FHIR R4B subset + flattener (`backend/app/fhir/`)
 

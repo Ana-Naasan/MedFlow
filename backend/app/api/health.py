@@ -9,6 +9,6 @@ router = APIRouter(tags=["system"])
 async def health() -> dict[str, str]:
     return {
         "status": "ok",
-        "service": "umraa-backend",
+        "service": "medflow-backend",
         "timestamp": datetime.now(tz=UTC).isoformat(),
     }

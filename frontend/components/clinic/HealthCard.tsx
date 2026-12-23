@@ -23,10 +23,13 @@ export function HealthCard() {
   const { data, isPending, isError, error } = useHealth()
 
   const entries = data ? Object.entries(data) : []
-  // Healthy only when the backend reported at least one field and every
-  // reported field is affirmative. An empty/partial body stays "unknown".
+  // When the backend reports an explicit `status` field alongside metadata
+  // (e.g. `service`, `timestamp`), judge liveness from `status`. Fall back to
+  // checking all fields only if no `status` field is present.
   const healthy =
-    entries.length > 0 && entries.every(([, value]) => isHealthyValue(value))
+    data && typeof data.status === "string"
+      ? isHealthyValue(data.status)
+      : entries.length > 0 && entries.every(([, value]) => isHealthyValue(value))
 
   return (
     <section aria-labelledby="util-health">
