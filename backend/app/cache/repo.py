@@ -251,8 +251,12 @@ async def write_audit_event(
 
 
 async def list_patient_ids_from_db(session: AsyncSession) -> list[str]:
-    """Return distinct patient_ids that have at least one cached resource."""
-    result = await session.execute(select(distinct(CachedResource.patient_id)))
+    """Return distinct patient_ids that have at least one cached FHIR resource."""
+    result = await session.execute(
+        select(distinct(CachedResource.patient_id)).where(
+            CachedResource.resource_type.not_in(_NON_FHIR_RESOURCE_TYPES)
+        )
+    )
     return [row for (row,) in result]
 
 

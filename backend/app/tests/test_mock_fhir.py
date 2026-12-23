@@ -10,7 +10,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import backend.app.providers.mock_fhir as _mod
-from backend.app.providers.base import ConnectorDataError, ConnectorUnavailable, FetchResult
+from backend.app.providers.base import (
+    ConnectorDataError,
+    ConnectorPatientNotFound,
+    ConnectorUnavailable,
+    FetchResult,
+)
 from backend.app.providers.mock_fhir import (
     _KEPT_TYPES,
     MockFHIRProvider,
@@ -491,3 +496,17 @@ def test_load_snapshot_raises_on_corrupt_file(tmp_path: Path):
     provider = MockFHIRProvider(snapshot_path=snap)
     with pytest.raises(ConnectorDataError, match="Cannot read snapshot"):
         provider._load_snapshot("p1")
+
+
+def test_fetch_patient_unknown_or_unsafe_id_raises_not_found():
+    provider = MockFHIRProvider()
+    for bad_id in ("UNKNOWN-999", "../secret", "a/b", ""):
+        with pytest.raises(ConnectorPatientNotFound, match="not found in mock-fhir"):
+            asyncio.run(provider.fetch_patient(bad_id))
+
+
+def test_fetch_patient_resolves_per_patient_snapshot():
+    provider = MockFHIRProvider()
+    result = asyncio.run(provider.fetch_patient("DEMO-002"))
+    assert result.source == "mock-fhir"
+    assert result.bundle["entry"]

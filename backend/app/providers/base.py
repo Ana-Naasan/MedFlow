@@ -54,6 +54,10 @@ class ConnectorDataError(ConnectorError):
     """Raised when source data cannot be normalized."""
 
 
+class ConnectorPatientNotFound(ConnectorDataError):
+    """Raised when the requested patient does not exist in the source."""
+
+
 class Provider(abc.ABC):
     id: str
     capabilities: Capability

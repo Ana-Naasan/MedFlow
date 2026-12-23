@@ -643,6 +643,42 @@ def test_list_patient_ids_from_db_returns_distinct_ids():
     assert sorted(ids) == ["p-a", "p-b"]
 
 
+def test_list_patient_ids_from_db_excludes_non_fhir_bookkeeping_rows():
+    async def run():
+        engine, factory = await _make_session()
+        async with factory() as sess:
+            await repo.upsert_resource(
+                sess,
+                patient_id="p-real",
+                resource_type="Patient",
+                resource_id="p-real",
+                body={"resourceType": "Patient", "id": "p-real"},
+                source_provider="mock",
+            )
+            await repo.upsert_resource(
+                sess,
+                patient_id="p-packet-only",
+                resource_type="DecisionPacket",
+                resource_id="p-packet-only",
+                body={},
+                source_provider="static",
+            )
+            await repo.upsert_resource(
+                sess,
+                patient_id="p-meta-only",
+                resource_type="FetchMetadata",
+                resource_id="p-meta-only",
+                body={},
+                source_provider="mock",
+            )
+            ids = await repo.list_patient_ids_from_db(sess)
+        await engine.dispose()
+        return ids
+
+    ids = asyncio.run(run())
+    assert ids == ["p-real"]
+
+
 # ---------------------------------------------------------------------------
 # upsert_hypothesis update branch (row already exists)
 # ---------------------------------------------------------------------------

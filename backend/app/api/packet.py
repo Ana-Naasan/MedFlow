@@ -64,8 +64,8 @@ async def _build_packet_body(db: AsyncSession, patient_id: str) -> dict[str, obj
     scaffold so the result is always citation-safe. The curated static cards
     remain citable alongside the computed ones.
     """
-    scaffold = build_packet(patient_id)
     resources, resource_lookup = await _patient_resources(db, patient_id)
+    scaffold = build_packet(patient_id, resources=resources)
 
     # KNOW-01..05: compute real cited evidence. Each source degrades gracefully,
     # so an exhausted API token / timeout simply yields fewer cards.
@@ -160,6 +160,18 @@ async def _patient_resources(
     return resources, resource_lookup
 
 
+async def _require_patient_exists(db: AsyncSession, patient_id: str) -> None:
+    """Reject unknown patient IDs before packet generation or cache writes."""
+    if patient_id in list_patient_ids():
+        return
+    if await repo.list_patient_resources(db, patient_id=patient_id):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Patient not found: {patient_id!r}",
+    )
+
+
 @router.get("/{patient_id}/packet", response_model=DecisionPacket)
 async def get_packet(
     patient_id: str,
@@ -167,6 +179,7 @@ async def get_packet(
     db: AsyncSession = Depends(get_db),  # noqa: B008
     subject: str = Depends(require_dev_token),  # noqa: B008
 ) -> dict[str, object]:
+    await _require_patient_exists(db, patient_id)
     built: dict[str, object] = {}
 
     async def fetcher() -> dict[str, object]:
@@ -365,6 +378,7 @@ async def refresh(
     db: AsyncSession = Depends(get_db),  # noqa: B008
     subject: str = Depends(require_dev_token),  # noqa: B008
 ) -> dict[str, object]:
+    await _require_patient_exists(db, patient_id)
     body = await _build_packet_body(db, patient_id)
     await repo.upsert_resource(
         db,
