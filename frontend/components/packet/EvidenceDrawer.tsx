@@ -143,36 +143,36 @@ export function EvidenceDrawer({
 }
 
 /**
- * Render the PDF page + the snippet with the [start,end] substring marked.
- * Ports the reference PdfHighlight: the snippet is shown verbatim with the
- * cited slice wrapped in a <mark>. Defends against an out-of-range span by
- * falling back to highlighting the whole snippet.
+ * Render the PDF provenance header (page + full-page character offsets) and
+ * highlight the exact verbatim snippet (`page_text[start:end]`).
+ *
+ * `start` and `end` are character offsets on the full PDF page, not indices
+ * into `snippet`, so the entire verbatim snippet is highlighted while the page
+ * offset range is shown for traceability.
  */
-function SpanHighlight({ span }: { span: Span }) {
+export function SpanHighlight({ span }: { span: Span }) {
   const { snippet, start, end, page } = span
-  const inRange =
+  const hasOffsets =
     Number.isInteger(start) &&
     Number.isInteger(end) &&
     start >= 0 &&
-    end <= snippet.length &&
-    start < end
-
-  const before = inRange ? snippet.slice(0, start) : ""
-  const mark = inRange ? snippet.slice(start, end) : snippet
-  const after = inRange ? snippet.slice(end) : ""
+    end > start
 
   return (
     <div className="mb-4 rounded-lg border border-border bg-bg-subtle p-3">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+      <p className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
         <FileText size={12} aria-hidden="true" />
-        PDF · Page {page}
+        <span>PDF · Page {page}</span>
+        {hasOffsets && (
+          <span className="font-mono text-[11px]">
+            · chars {start}..{end}
+          </span>
+        )}
       </p>
       <blockquote className="mt-2 text-sm leading-relaxed text-foreground">
-        {before}
         <mark className="rounded-sm bg-[color-mix(in_oklch,var(--warning)_28%,transparent)] px-0.5 text-foreground">
-          {mark}
+          {snippet}
         </mark>
-        {after}
       </blockquote>
     </div>
   )
