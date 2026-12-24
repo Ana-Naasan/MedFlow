@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-import backend.app.providers.mock_fhir as _mod
 from backend.app.providers.base import ConnectorDataError, ConnectorUnavailable, FetchResult
 from backend.app.providers.mock_fhir import (
     _KEPT_TYPES,
@@ -130,27 +129,31 @@ def _restore_fhir_mocks(saved: dict):
 
 
 def test_load_validators_returns_all_six_types():
-    saved_validators = _mod._VALIDATORS.copy()
-    _mod._VALIDATORS = {}
+    from backend.app.fhir import validate as validate_mod
+
+    saved_validators = validate_mod._VALIDATORS.copy()
+    validate_mod._VALIDATORS = {}
     saved_mods = _inject_fhir_mocks()
     try:
         v = _load_validators()
         assert set(v.keys()) == _KEPT_TYPES
     finally:
-        _mod._VALIDATORS = saved_validators
+        validate_mod._VALIDATORS = saved_validators
         _restore_fhir_mocks(saved_mods)
 
 
 def test_load_validators_returns_cached_on_second_call():
     """When _VALIDATORS is already populated the early-return path is taken."""
+    from backend.app.fhir import validate as validate_mod
+
     fake = {t: MagicMock() for t in _KEPT_TYPES}
-    saved = _mod._VALIDATORS.copy()
-    _mod._VALIDATORS = fake
+    saved = validate_mod._VALIDATORS.copy()
+    validate_mod._VALIDATORS = fake
     try:
         result = _load_validators()
         assert result is fake
     finally:
-        _mod._VALIDATORS = saved
+        validate_mod._VALIDATORS = saved
 
 
 # ── _trim_and_validate ────────────────────────────────────────────────────────

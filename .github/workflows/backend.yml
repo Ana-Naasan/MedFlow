@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - 'backend/**'
+      - 'pyproject.toml'
+      - 'frontend/lib/api/openapi.json'
       - '.github/workflows/backend.yml'
   push:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'pyproject.toml'
+      - 'frontend/lib/api/openapi.json'
       - '.github/workflows/backend.yml'
 
 jobs:
@@ -17,17 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # pip caching turns on automatically once the scaffold (#2) adds
-      # backend/requirements.txt. Until that file exists, setup-python's built-in
-      # cache would fail the run (nothing to hash), so we pick the variant by
-      # whether the lockfile is present.
-      - name: Set up Python (no cache until requirements.txt exists)
-        if: hashFiles('backend/requirements.txt') == ''
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Set up Python (with pip cache)
-        if: hashFiles('backend/requirements.txt') != ''
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -36,9 +30,6 @@ jobs:
 
       - name: Lint & test (ruff + black + pytest, coverage gate on core)
         run: |
-          if [ ! -d backend ] || [ ! -f backend/requirements.txt ]; then
-            echo "::notice::backend not scaffolded yet — skipping (see #2)"; exit 0
-          fi
           cd backend
           python -m pip install --upgrade pip
           pip install -r requirements.txt

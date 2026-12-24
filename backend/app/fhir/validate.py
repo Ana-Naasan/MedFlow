@@ -19,11 +19,23 @@ MedFlow reasons over only these 6 types — so they are filtered silently, not f
 from __future__ import annotations
 
 # The R4B subset MedFlow reasons over. Lazy-loaded so importing this module does not
-# require ``fhir.resources`` at import time (mirrors providers.mock_fhir).
+# require ``fhir.resources`` at import time.
+SUBSET_TYPES: frozenset[str] = frozenset(
+    {
+        "Patient",
+        "Condition",
+        "MedicationStatement",
+        "Observation",
+        "AllergyIntolerance",
+        "Procedure",
+    }
+)
+
 _VALIDATORS: dict[str, type] = {}
 
 
-def _load_validators() -> dict[str, type]:
+def load_fhir_validators() -> dict[str, type]:
+    """Return the cached 6-type FHIR R4B model map, importing lazily on first call."""
     global _VALIDATORS
     if _VALIDATORS:
         return _VALIDATORS
@@ -43,6 +55,9 @@ def _load_validators() -> dict[str, type]:
         "Procedure": Procedure,
     }
     return _VALIDATORS
+
+
+_load_validators = load_fhir_validators
 
 
 def validate_fhir_resource(

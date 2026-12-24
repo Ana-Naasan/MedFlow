@@ -8,12 +8,7 @@ from backend.app.providers.base import HealthStatus
 from backend.app.providers.mock_fhir import MockFHIRProvider
 from backend.app.providers.postgres import PostgresProvider
 
-
-@pytest.fixture(autouse=True)
-def required_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_GENAI_API_KEY", "PLACEHOLDER")
-    monkeypatch.setenv("OPENFDA_API_KEY", "PLACEHOLDER")
-    monkeypatch.setenv("DEV_TOKEN", "PLACEHOLDER")
+pytestmark = pytest.mark.usefixtures("required_secrets")
 
 
 @pytest.fixture(autouse=True)

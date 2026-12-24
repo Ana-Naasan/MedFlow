@@ -134,6 +134,17 @@ def _install(monkeypatch, handler) -> None:
 # ── Fixtures ─────────────────────────────────────────────────────────────────
 
 
+@pytest.fixture
+def required_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Opt-in fixture populating placeholder runtime secrets for API tests.
+
+    Kept opt-in (not autouse) so config tests can still verify missing-secret errors.
+    """
+    monkeypatch.setenv("GOOGLE_GENAI_API_KEY", "PLACEHOLDER")
+    monkeypatch.setenv("OPENFDA_API_KEY", "PLACEHOLDER")
+    monkeypatch.setenv("DEV_TOKEN", "PLACEHOLDER")
+
+
 @pytest.fixture(autouse=True)
 def _reset_openfda_state() -> None:
     """Clear cache and refill the token bucket before every test (no cross-talk)."""
