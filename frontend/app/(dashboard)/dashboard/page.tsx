@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { CalendarDays, FlaskConical, CheckSquare, ChevronRight } from "lucide-react"
+import { auth } from "@/auth"
 import { patients } from "@/lib/mock-data/patients"
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient"
 
@@ -27,7 +28,9 @@ const STATS = [
   },
 ] as const
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const session = await auth()
+  const clinicianName = session?.user?.name?.trim() || "Clinician"
   const today = new Date().toLocaleDateString("en-CA", {
     weekday: "long",
     year: "numeric",
@@ -40,7 +43,7 @@ export default function DashboardPage() {
       <div className="space-y-1">
         <p className="mf-eyebrow mb-1">Clinical dashboard</p>
         <h1 className="mf-display text-[32px] font-semibold leading-tight">
-          Good morning, Dr. Bella Wu
+          Good morning, {clinicianName}
         </h1>
         <p className="text-sm" style={{ color: "var(--mf-ink-soft)" }}>
           {today}

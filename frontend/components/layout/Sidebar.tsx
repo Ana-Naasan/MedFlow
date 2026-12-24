@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { signOut } from "next-auth/react"
+import { signOut, useSession } from "next-auth/react"
 import {
   FileText,
   CalendarDays,
@@ -36,9 +36,26 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Utilities", href: "/utilities", icon: Settings },
 ] as const
 
+function initialsFromName(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => !/^dr\.?$/i.test(part))
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  }
+  const single = parts[0] ?? name.trim()
+  return single.slice(0, 2).toUpperCase() || "CL"
+}
+
 export function Sidebar() {
   const pathname = usePathname()
+  const { data: session } = useSession()
   const setSearchOpen = useMedFlowStore((s) => s.setSearchOpen)
+
+  const displayName = session?.user?.name?.trim() || "Clinician"
+  const displayRole = session?.user?.role?.trim() || "Clinician"
+  const initials = initialsFromName(displayName)
 
   function handleSignOut() {
     void signOut({ callbackUrl: "/" })
@@ -157,15 +174,15 @@ export function Sidebar() {
                 color: "var(--mf-accent)",
               }}
             >
-              BW
+              {initials}
             </AvatarFallback>
           </Avatar>
           <div className="hidden min-w-0 flex-1 lg:block">
             <p className="mf-display truncate text-sm font-semibold leading-tight">
-              Dr. Bella Wu
+              {displayName}
             </p>
             <p className="truncate text-xs leading-tight" style={{ color: "var(--mf-ink-soft)" }}>
-              Family Physician
+              {displayRole}
             </p>
           </div>
           <button
