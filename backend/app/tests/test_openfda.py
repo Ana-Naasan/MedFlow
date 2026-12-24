@@ -394,3 +394,71 @@ class TestHelpers:
     def test_serious_reactions_property_orders_by_count(self) -> None:
         r = OpenFdaResult(reaction_counts=[("A", 5), ("B", 3)])
         assert r.serious_reactions == ["A", "B"]
+
+
+@pytest.mark.asyncio
+async def test_429_retry_reacquires_token_bucket(monkeypatch, mock_openfda_factory):
+    """A 429 retry must pass back through the token bucket rather than bursting."""
+    calls = 0
+    acquires = 0
+    orig_acquire = openfda._bucket.acquire
+
+    async def _counting_acquire() -> None:
+        nonlocal acquires
+        acquires += 1
+        await orig_acquire()
+
+    async def _no_sleep(_secs: float) -> None:
+        return None
+
+    def _handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"Retry-After": "1"})
+        return httpx.Response(200, json={"results": [{"ok": True}]})
+
+    monkeypatch.setattr(openfda._bucket, "acquire", _counting_acquire)
+    monkeypatch.setattr(openfda.asyncio, "sleep", _no_sleep)
+    mock_openfda_factory(_handler)
+
+    body = await openfda._get_json("event", {"search": "retry-bucket-check"})
+    assert body == {"results": [{"ok": True}]}
+    assert calls == 2
+    assert acquires == 2
+
+
+@pytest.mark.asyncio
+async def test_concurrent_get_json_is_bounded_by_semaphore(monkeypatch):
+    """Concurrent openFDA requests never exceed _MAX_CONCURRENT_REQUESTS in flight."""
+    import asyncio
+
+    in_flight = 0
+    peak_in_flight = 0
+
+    class _SlowClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, _path: str, params: dict) -> httpx.Response:
+            nonlocal in_flight, peak_in_flight
+            in_flight += 1
+            peak_in_flight = max(peak_in_flight, in_flight)
+            await asyncio.sleep(0.02)
+            in_flight -= 1
+            return httpx.Response(
+                200,
+                json={"q": params["search"]},
+                request=httpx.Request("GET", f"{openfda.BASE_URL}{_path}"),
+            )
+
+    monkeypatch.setattr(openfda, "_client", lambda: _SlowClient())
+    results = await asyncio.gather(
+        *(openfda._get_json("event", {"search": f"drug-{i}"}) for i in range(8))
+    )
+    assert len(results) == 8
+    assert peak_in_flight <= openfda._MAX_CONCURRENT_REQUESTS
+    assert peak_in_flight > 1
