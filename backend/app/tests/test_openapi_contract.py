@@ -20,11 +20,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _COMMITTED_OPENAPI = "frontend/lib/api/openapi.json"
 
 
-@pytest.fixture(autouse=True)
-def required_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_GENAI_API_KEY", "PLACEHOLDER")
-    monkeypatch.setenv("OPENFDA_API_KEY", "PLACEHOLDER")
-    monkeypatch.setenv("DEV_TOKEN", "PLACEHOLDER")
+pytestmark = pytest.mark.usefixtures("required_secrets")
 
 
 def test_openapi_surfaces_decision_packet_and_nested_dtos() -> None:

@@ -504,8 +504,8 @@ def test_fetch_patient_wraps_unexpected_exception():
         asyncio.run(provider.fetch_patient(_PATIENT_ID))
 
 
-def test_fetch_patient_institution_a_full_result():
-    """fetch_patient returns a valid FetchResult with all 6 coverage keys for institution A."""
+def _make_fake_pool(patient_row: dict[str, Any], related_rows: list[Any] | None = None):
+    """Build a minimal asyncpg-compatible pool returning fixed row data."""
 
     class _Txn:
         async def __aenter__(self) -> _Txn:
@@ -519,10 +519,10 @@ def test_fetch_patient_institution_a_full_result():
             return _Txn()
 
         async def fetchrow(self, sql: str, *args: Any):
-            return {"patient_id": _PATIENT_ID, "date_of_birth": "1950-03-15", "sex": "F"}
+            return patient_row
 
         async def fetch(self, sql: str, *args: Any) -> list:
-            return []
+            return list(related_rows or [])
 
     class _Acquire:
         async def __aenter__(self) -> _Conn:
@@ -535,7 +535,13 @@ def test_fetch_patient_institution_a_full_result():
         def acquire(self) -> _Acquire:
             return _Acquire()
 
-    provider = PostgresProvider(dsn="postgresql://x", institution="a", pool=_Pool())
+    return _Pool()
+
+
+def test_fetch_patient_institution_a_full_result():
+    """fetch_patient returns a valid FetchResult with all 6 coverage keys for institution A."""
+    pool = _make_fake_pool({"patient_id": _PATIENT_ID, "date_of_birth": "1950-03-15", "sex": "F"})
+    provider = PostgresProvider(dsn="postgresql://x", institution="a", pool=pool)
     result = asyncio.run(provider.fetch_patient(_PATIENT_ID))
 
     assert result.source == "postgres"
@@ -553,36 +559,8 @@ def test_fetch_patient_institution_a_full_result():
 
 def test_fetch_patient_institution_b_full_result():
     """fetch_patient returns a valid FetchResult for institution B."""
-
-    class _Txn:
-        async def __aenter__(self) -> _Txn:
-            return self
-
-        async def __aexit__(self, *_: Any) -> bool:
-            return False
-
-    class _Conn:
-        def transaction(self, **_: Any) -> _Txn:
-            return _Txn()
-
-        async def fetchrow(self, sql: str, *args: Any):
-            return {"pt_ref": "DEMO-001    ", "dob": "1950-03-15", "gender_code": "M"}
-
-        async def fetch(self, sql: str, *args: Any) -> list:
-            return []
-
-    class _Acquire:
-        async def __aenter__(self) -> _Conn:
-            return _Conn()
-
-        async def __aexit__(self, *_: Any) -> bool:
-            return False
-
-    class _Pool:
-        def acquire(self) -> _Acquire:
-            return _Acquire()
-
-    provider = PostgresProvider(dsn="postgresql://x", institution="b", pool=_Pool())
+    pool = _make_fake_pool({"pt_ref": "DEMO-001    ", "dob": "1950-03-15", "gender_code": "M"})
+    provider = PostgresProvider(dsn="postgresql://x", institution="b", pool=pool)
     result = asyncio.run(provider.fetch_patient(_PATIENT_ID))
 
     assert result.source == "postgres"

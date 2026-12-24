@@ -14,6 +14,8 @@ from pathlib import Path
 
 import httpx
 
+from backend.app.fhir.validate import SUBSET_TYPES
+from backend.app.fhir.validate import load_fhir_validators as _load_validators
 from backend.app.providers.base import (
     Capability,
     ConnectorDataError,
@@ -27,17 +29,7 @@ from backend.app.providers.base import (
 _BASE_URL = "https://hapi.fhir.org/baseR4"
 _SEEDS_DIR = Path(__file__).parent.parent / "seeds"
 _DEFAULT_SNAPSHOT = _SEEDS_DIR / "mock_fhir_snapshot.json"
-
-_KEPT_TYPES = frozenset(
-    {
-        "Patient",
-        "Condition",
-        "MedicationStatement",
-        "Observation",
-        "AllergyIntolerance",
-        "Procedure",
-    }
-)
+_KEPT_TYPES = SUBSET_TYPES
 
 _TYPE_TO_CAP = {
     "Patient": "patient",
@@ -47,33 +39,6 @@ _TYPE_TO_CAP = {
     "AllergyIntolerance": "allergies",
     "Procedure": "procedures",
 }
-
-
-# ── validators (lazy-loaded so the module imports without fhir.resources) ────
-
-_VALIDATORS: dict[str, type] = {}
-
-
-def _load_validators() -> dict[str, type]:
-    global _VALIDATORS
-    if _VALIDATORS:
-        return _VALIDATORS
-    from fhir.resources.R4B.allergyintolerance import AllergyIntolerance
-    from fhir.resources.R4B.condition import Condition
-    from fhir.resources.R4B.medicationstatement import MedicationStatement
-    from fhir.resources.R4B.observation import Observation
-    from fhir.resources.R4B.patient import Patient
-    from fhir.resources.R4B.procedure import Procedure
-
-    _VALIDATORS = {
-        "Patient": Patient,
-        "Condition": Condition,
-        "MedicationStatement": MedicationStatement,
-        "Observation": Observation,
-        "AllergyIntolerance": AllergyIntolerance,
-        "Procedure": Procedure,
-    }
-    return _VALIDATORS
 
 
 # ── module-level helpers ─────────────────────────────────────────────────────
