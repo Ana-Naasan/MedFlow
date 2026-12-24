@@ -59,11 +59,11 @@ services:
     container_name: umraa-backend
     env_file: .env
     environment:
-      # Reach the institution Postgres services by their compose-network DNS names.
-      # The localhost:5433/5434 defaults in config.py are for a bare-host `uvicorn`
-      # (the 5433:5432 / 5434:5432 host-port mappings); inside this compose network the
-      # backend must use the service name + the in-container port 5432. These override
-      # env_file so the seeded institution connectors are actually reachable.
+      # Reach the app and institution Postgres services by their compose-network
+      # DNS names rather than host-port localhost values from .env.
+      APP_DB_HOST: app_db
+      APP_DB_PORT: "5432"
+      DATABASE_URL: postgresql+asyncpg://${APP_DB_USER:-umraa}:${APP_DB_PASSWORD:-umraa}@app_db:5432/${APP_DB_NAME:-umraa_app}
       INSTITUTION_A_DSN: postgresql://umraa_reader:umraa_reader@institution_a:5432/institution_a
       INSTITUTION_B_DSN: postgresql://umraa_reader:umraa_reader@institution_b:5432/institution_b
     ports:
