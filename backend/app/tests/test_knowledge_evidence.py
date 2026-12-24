@@ -172,3 +172,177 @@ async def test_openfda_failure_skips_only_openfda(monkeypatch, mock_openfda_fact
     # A transport failure (e.g. exhausted token) drops only openFDA; ACB still runs.
     assert all(not i.startswith("openfda") for i in ids)
     assert any(i.startswith("acb:") for i in ids)
+
+
+@pytest.mark.asyncio
+async def test_parallel_openfda_preserves_serial_order_and_dedupe_on_reverse_completion(
+    monkeypatch,
+):
+    """Reverse completion order, an unresolved drug in the middle, one timeout,
+    and a duplicate snippet ID must produce the exact same ordered IDs and
+    ref_urls as serial execution (first occurrence wins)."""
+    import asyncio
+
+    from backend.app.dtos import EvidenceSnippet
+    from backend.app.knowledge import openfda
+
+    monkeypatch.setattr(
+        rxnav,
+        "resolve_drugs",
+        lambda _names: rxnav.DrugResolutionReport(
+            resolutions=[
+                _res("DrugSlow", "111"),
+                _res("UnresolvedMid", resolved=False),
+                _res("DrugTimeout", "222"),
+                _res("DrugFast", "333"),
+            ]
+        ),
+    )
+
+    async def _fake_lookup(*, rxcui: str | None = None, generic_name: str | None = None):
+        if rxcui == "111":
+            await asyncio.sleep(0.04)  # finishes LAST
+            return openfda.OpenFdaResult(
+                rxcui="111",
+                evidence_snippets=[
+                    EvidenceSnippet("openfda:shared", "openfda_label", "r1", "from-111"),
+                    EvidenceSnippet("openfda:111:only", "openfda_adverse_event", "r2", "ev-111"),
+                ],
+            )
+        if rxcui == "222":
+            await asyncio.sleep(0.01)
+            raise TimeoutError("openFDA timed out for 222")
+        if rxcui == "333":
+            # finishes FIRST — carries a duplicate id plus a unique id
+            return openfda.OpenFdaResult(
+                rxcui="333",
+                evidence_snippets=[
+                    EvidenceSnippet("openfda:shared", "openfda_label", "r3", "from-333"),
+                    EvidenceSnippet("openfda:333:only", "openfda_label", "r4", "ev-333"),
+                ],
+            )
+        return openfda.OpenFdaResult()
+
+    monkeypatch.setattr(openfda, "lookup_drug", _fake_lookup)
+
+    resources = [_PATIENT, _med({"text": "DrugSlow"}), _med({"text": "DrugFast"})]
+    ke = await build_knowledge_evidence(resources, 80)
+
+    openfda_cards = [c for c in ke.cards if c["source"] == "openFDA"]
+    assert [(c["id"], c["snippet"], c["ref_url"]) for c in openfda_cards] == [
+        (
+            "openfda:shared",
+            "from-111",
+            "https://api.fda.gov/drug/label.json?search=openfda.rxcui:111",
+        ),
+        (
+            "openfda:111:only",
+            "ev-111",
+            "https://api.fda.gov/drug/event.json?search=openfda.rxcui:111",
+        ),
+        (
+            "openfda:333:only",
+            "ev-333",
+            "https://api.fda.gov/drug/label.json?search=openfda.rxcui:333",
+        ),
+    ]
+    assert [s.id for s in ke.snippets[:3]] == [
+        "openfda:shared",
+        "openfda:111:only",
+        "openfda:333:only",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_delayed_rxnav_does_not_block_other_patient_request(monkeypatch):
+    """Offloading sync RxNav via asyncio.to_thread lets another patient's lookup
+    complete while a slow RxNav call is blocked."""
+    import asyncio
+    import threading
+
+    from backend.app.dtos import EvidenceSnippet
+    from backend.app.knowledge import openfda
+
+    slow_started = threading.Event()
+    release_slow = threading.Event()
+
+    def _resolve(names: list[str]) -> rxnav.DrugResolutionReport:
+        if names == ["SlowDrug"]:
+            slow_started.set()
+            release_slow.wait(timeout=2.0)
+            return rxnav.DrugResolutionReport(resolutions=[_res("SlowDrug", "501")])
+        return rxnav.DrugResolutionReport(resolutions=[_res("FastDrug", "502")])
+
+    async def _fake_lookup(*, rxcui: str | None = None, generic_name: str | None = None):
+        return openfda.OpenFdaResult(
+            rxcui=rxcui,
+            evidence_snippets=[
+                EvidenceSnippet(f"openfda:{rxcui}:lbl", "openfda_label", "r", f"card-{rxcui}")
+            ],
+        )
+
+    monkeypatch.setattr(rxnav, "resolve_drugs", _resolve)
+    monkeypatch.setattr(openfda, "lookup_drug", _fake_lookup)
+
+    slow_task = asyncio.create_task(
+        build_knowledge_evidence([_PATIENT, _med({"text": "SlowDrug"})], 70)
+    )
+    await asyncio.to_thread(slow_started.wait, 2.0)
+
+    # Fast patient completes while slow RxNav worker is still blocked.
+    fast_ke = await build_knowledge_evidence([_PATIENT, _med({"text": "FastDrug"})], 70)
+    assert not slow_task.done()
+    assert [c["id"] for c in fast_ke.cards if c["source"] == "openFDA"] == ["openfda:502:lbl"]
+
+    release_slow.set()
+    slow_ke = await slow_task
+    assert [c["id"] for c in slow_ke.cards if c["source"] == "openFDA"] == ["openfda:501:lbl"]
+
+
+@pytest.mark.asyncio
+async def test_cancelling_slow_rxnav_propagates_cancelled_error(monkeypatch):
+    """Cancelling an awaited to_thread RxNav lookup propagates CancelledError cleanly."""
+    import asyncio
+    import threading
+
+    started = threading.Event()
+    release = threading.Event()
+
+    def _blocking_resolve(_names: list[str]) -> rxnav.DrugResolutionReport:
+        started.set()
+        release.wait(timeout=2.0)
+        return rxnav.DrugResolutionReport()
+
+    monkeypatch.setattr(rxnav, "resolve_drugs", _blocking_resolve)
+
+    task = asyncio.create_task(build_knowledge_evidence([_PATIENT, _med({"text": "SlowDrug"})], 70))
+    await asyncio.to_thread(started.wait, 2.0)
+    task.cancel()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    finally:
+        release.set()
+
+
+@pytest.mark.asyncio
+async def test_sync_knowledge_source_failure_is_isolated(monkeypatch, mock_openfda):
+    """A failing sync knowledge lookup (e.g. DDInter) is isolated by _safe_call."""
+    import backend.app.reasoning.knowledge_evidence as ke_mod
+
+    monkeypatch.setattr(
+        rxnav,
+        "resolve_drugs",
+        lambda _names: rxnav.DrugResolutionReport(resolutions=[_res("Amitriptyline", "704")]),
+    )
+    monkeypatch.setattr(
+        ke_mod,
+        "find_interactions",
+        lambda _resolutions: (_ for _ in ()).throw(RuntimeError("ddinter seed corrupt")),
+    )
+
+    ke = await build_knowledge_evidence(_RESOURCES, 84)
+    ids = {s.id for s in ke.snippets}
+    assert all(not i.startswith("ddinter-") for i in ids)
+    assert any(i.startswith("openfda") for i in ids)
+    assert any(i.startswith("acb:") for i in ids)

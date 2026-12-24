@@ -33,6 +33,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from hashlib import md5
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import httpx
 
@@ -42,6 +43,7 @@ BASE_URL = "https://api.fda.gov/drug"
 
 _RATE_LIMIT_RATE = 200  # tokens per minute (below the 240 cap)
 _RATE_LIMIT_BURST = 20
+_MAX_CONCURRENT_REQUESTS = 4
 _CACHE_TTL = 3600  # seconds
 _CACHE_MAX_SIZE = 512  # bounded LRU-ish eviction
 
@@ -121,6 +123,18 @@ class _TokenBucket:
 
 
 _bucket = _TokenBucket(rate=_RATE_LIMIT_RATE, burst=_RATE_LIMIT_BURST)
+_semaphores: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+def _get_semaphore() -> asyncio.Semaphore:
+    """Return the per-event-loop concurrency semaphore bounding live GETs."""
+    loop = asyncio.get_running_loop()
+    sem = _semaphores.get(loop)
+    if sem is None:
+        sem = asyncio.Semaphore(_MAX_CONCURRENT_REQUESTS)
+        _semaphores[loop] = sem
+    return sem
+
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 
@@ -198,22 +212,28 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=BASE_URL, params=params, timeout=15.0)
 
 
+async def _send_get(endpoint: str, params: dict[str, Any]) -> httpx.Response:
+    """Execute one concurrency-bounded, rate-limited GET against openFDA."""
+    async with _get_semaphore():
+        await _bucket.acquire()
+        async with _client() as client:
+            return await client.get(f"/{endpoint}.json", params=params)
+
+
 async def _get_json(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
-    """Rate-limited, cached HTTP GET → parsed JSON. Cache keyed by full params."""
+    """Rate-limited, concurrency-bounded, cached HTTP GET → parsed JSON."""
     ckey = _cache_key(endpoint, params)
     cached = _cache_get(ckey)
     if cached is not None:
         return cached
 
-    await _bucket.acquire()
-    async with _client() as client:
-        resp = await client.get(f"/{endpoint}.json", params=params)
-        if resp.status_code == 429:
-            retry_after = int(resp.headers.get("Retry-After", "60"))
-            await asyncio.sleep(retry_after)
-            resp = await client.get(f"/{endpoint}.json", params=params)
-        resp.raise_for_status()
-        body = resp.json()
+    resp = await _send_get(endpoint, params)
+    if resp.status_code == 429:
+        retry_after = int(resp.headers.get("Retry-After", "60"))
+        await asyncio.sleep(retry_after)
+        resp = await _send_get(endpoint, params)
+    resp.raise_for_status()
+    body = resp.json()
 
     _cache_set(ckey, body)
     return body

@@ -14,6 +14,7 @@ drops cards without one).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
@@ -122,7 +123,7 @@ async def build_knowledge_evidence(resources, age_years: int | None) -> Knowledg
     """
     names = extract_medication_names(resources)
 
-    report = _safe_call(lambda: rxnav.resolve_drugs(names))
+    report = await _safe_await(asyncio.to_thread(rxnav.resolve_drugs, names))
     if report is None:
         report = rxnav.DrugResolutionReport(
             resolutions=[rxnav.DrugResolution(input_name=n, network_error=True) for n in names]
@@ -130,16 +131,25 @@ async def build_knowledge_evidence(resources, age_years: int | None) -> Knowledg
 
     collected: list[tuple[EvidenceSnippet, str, str]] = []
 
-    # openFDA — one combined adverse-event + label lookup per resolved drug.
-    for resolution in report.resolutions:
-        if not resolution.resolved:
-            continue
-        rxcui = resolution.rxcui or resolution.ingredient_rxcui
-        result = await _safe_await(
-            openfda.lookup_drug(rxcui=rxcui, generic_name=resolution.name or resolution.input_name)
+    # openFDA — concurrent adverse-event + label lookups across resolved drugs
+    # (bounded inside openfda._get_json). Pair results back in input order
+    # before deduping so the first occurrence always supplies the card and URL.
+    resolved_drugs = [r for r in report.resolutions if r.resolved]
+    openfda_results = await asyncio.gather(
+        *(
+            _safe_await(
+                openfda.lookup_drug(
+                    rxcui=r.rxcui or r.ingredient_rxcui,
+                    generic_name=r.name or r.input_name,
+                )
+            )
+            for r in resolved_drugs
         )
+    )
+    for resolution, result in zip(resolved_drugs, openfda_results, strict=True):
         if result is None:
             continue
+        rxcui = resolution.rxcui or resolution.ingredient_rxcui
         for snippet in result.evidence_snippets:
             collected.append((snippet, _OPENFDA_SOURCE, _openfda_ref_url(snippet.kind, rxcui)))
 
