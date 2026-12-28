@@ -365,32 +365,187 @@
       return res.json();
     }
 
-    async function loadPacket() {
-      const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
-      const gaps = (pkt.data_gaps || []).slice(0, 2).join(" · ");
-      document.getElementById("gap-bar").innerHTML =
-        `<strong>⚠ Honest Data Gaps:</strong> ${gaps || "All categories verified"}`;
-      const hyp = (pkt.hypotheses || [])[0];
-      if (hyp) {
-        document.getElementById("alert-box").innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">
-            <span style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13.2px;color:#fda4af;">HIGH RISK · ${hyp.title}</span>
-            <button id="ack-btn" class="btn btn-ack" onclick="confirmHypothesis('${hyp.id}')">✓ Acknowledge</button>
+    function escHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function safeHttpUrl(url) {
+      return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+    }
+
+    let __latestPacket = null;
+    let __medsUnavailable = false;
+
+    function detectMedicationsUnavailable(pkt) {
+      const gaps = (pkt?.data_gaps || []).map(g => String(g).toLowerCase());
+      if (gaps.some(g => g.includes("medications not returned") || g.includes("no active medications"))) return true;
+      const medCat = (pkt?.completeness || []).find(c => String(c.category || "").toLowerCase() === "medications");
+      if (medCat && medCat.documented === false) return true;
+      return false;
+    }
+
+    function formatGapSummary(pkt) {
+      const rawGaps = (pkt?.data_gaps || []).filter(Boolean);
+      if (rawGaps.length > 0) return rawGaps.slice(0, 3).map(escHtml).join(" · ");
+      const comp = Array.isArray(pkt?.completeness) ? pkt.completeness : [];
+      if (comp.length > 0 && comp.every(c => c && c.documented === true)) {
+        return "All reported categories documented";
+      }
+      return "No data gaps reported (category completeness unverified)";
+    }
+
+    async function fetchAuditActionStatus(hypId) {
+      try {
+        const events = await apiFetch("/audit?limit=50");
+        const match = (events || []).find(
+          e => e.patient_id === PATIENT_ID &&
+               e.resource_ref === `hypothesis/${hypId}` &&
+               (e.event_type === "hypothesis_confirmed" || e.event_type === "hypothesis_dismissed")
+        );
+        return match ? match.event_type : null;
+      } catch {
+        return null;
+      }
+    }
+
+    const VALID_HYP_STATUSES = new Set(["pending", "confirmed", "dismissed"]);
+    let __currentHyp = null;
+
+    async function resolveHypothesisStatus(hyp) {
+      const raw = typeof hyp?.status === "string" ? hyp.status.trim().toLowerCase() : "";
+      if (VALID_HYP_STATUSES.has(raw)) {
+        return { status: raw, source: "packet" };
+      }
+      const auditAction = await fetchAuditActionStatus(hyp.id);
+      if (auditAction === "hypothesis_confirmed") return { status: "confirmed", source: "audit" };
+      if (auditAction === "hypothesis_dismissed") return { status: "dismissed", source: "audit" };
+      return { status: "pending", source: "default" };
+    }
+
+    function renderHypothesisCard(hyp, status, source, errorMsg = "") {
+      const alertBox = document.getElementById("alert-box");
+      alertBox.setAttribute("data-hyp-status", status);
+      alertBox.setAttribute("data-status-source", source);
+
+      if (status === "confirmed") {
+        alertBox.style.borderColor = "rgba(16,185,129,.45)";
+        alertBox.style.background = "rgba(16,185,129,.08)";
+      } else if (status === "dismissed") {
+        alertBox.style.borderColor = "rgba(148,163,184,.3)";
+        alertBox.style.background = "rgba(15,23,42,.55)";
+      } else {
+        alertBox.style.borderColor = "";
+        alertBox.style.background = "";
+      }
+
+      const titleColor = status === "dismissed" ? "#94a3b8" : (status === "confirmed" ? "#6ee7b7" : "#fda4af");
+      const titleStyle = status === "dismissed" ? "text-decoration:line-through;opacity:.85;" : "";
+      const prefix = status === "dismissed" ? "REVIEWED · DISMISSED" : (status === "confirmed" ? "REVIEWED · CONFIRMED" : "HIGH RISK");
+
+      let rightControl = "";
+      if (status === "pending") {
+        rightControl = `
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="ack-btn" class="btn btn-ack" onclick="confirmHypothesis('${escHtml(hyp.id)}')">✓ Acknowledge</button>
+            <button id="dismiss-btn" class="btn btn-ghost" style="padding:7px 10px;font-size:11.5px;" onclick="dismissHypothesis('${escHtml(hyp.id)}')">Dismiss</button>
           </div>
-          <div style="font-size:12px;color:#d6deeb;">${hyp.why}</div>
         `;
+      } else if (status === "confirmed") {
+        rightControl = `<span id="reviewed-badge" class="mono" style="font-size:11px;font-weight:700;color:#6ee7b7;background:rgba(16,185,129,.16);border:1px solid rgba(16,185,129,.4);padding:4px 9px;border-radius:7px;">✓ Reviewed · Confirmed</span>`;
+      } else {
+        rightControl = `<span id="reviewed-badge" class="mono" style="font-size:11px;font-weight:700;color:#cbd5e1;background:rgba(148,163,184,.15);border:1px solid rgba(148,163,184,.35);padding:4px 9px;border-radius:7px;">✕ Reviewed · Dismissed</span>`;
+      }
+
+      let noteText = errorMsg;
+      if (!noteText) {
+        if (source === "packet") {
+          noteText = `Status: ${status} (from packet hypothesis.status).`;
+        } else if (source === "audit") {
+          const evName = status === "confirmed" ? "hypothesis_confirmed" : "hypothesis_dismissed";
+          noteText = `State restored from GET /audit (${evName}) — older packet without hypothesis.status.`;
+        } else if (source === "action") {
+          const evName = status === "confirmed" ? "hypothesis_confirmed" : "hypothesis_dismissed";
+          noteText = `Logged ${evName} for hypothesis/${hyp.id} in GET /audit.`;
+        }
+      }
+
+      alertBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+          <span style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13.2px;color:${titleColor};${titleStyle}">${prefix} · ${escHtml(hyp.title)}</span>
+          ${rightControl}
+        </div>
+        <div style="font-size:12px;color:${status === "dismissed" ? "#94a3b8" : "#d6deeb"};">${escHtml(hyp.why)}</div>
+        <div id="action-audit-note" class="mono" style="margin-top:6px;font-size:10.5px;color:var(--muted);">
+          ${escHtml(noteText)}
+        </div>
+      `;
+    }
+
+    async function loadPacket() {
+      const alertBox = document.getElementById("alert-box");
+      const gapBar = document.getElementById("gap-bar");
+      try {
+        const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
+        __latestPacket = pkt;
+        __medsUnavailable = detectMedicationsUnavailable(pkt);
+        gapBar.innerHTML =
+          `<strong>⚠ Honest Data Gaps:</strong> ${formatGapSummary(pkt)}`;
+
+        const hyp = (pkt.hypotheses || [])[0];
+        __currentHyp = hyp || null;
+        if (!hyp) {
+          alertBox.removeAttribute("data-hyp-status");
+          alertBox.removeAttribute("data-status-source");
+          alertBox.style.borderColor = "rgba(148,163,184,.25)";
+          alertBox.style.background = "rgba(15,23,42,.5)";
+          alertBox.innerHTML = `
+            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;color:#cbd5e1;margin-bottom:4px;">
+              ${__medsUnavailable ? "Medication Data Not Returned by Source" : "No Verified Clinical Alerts"}
+            </div>
+            <div style="font-size:12px;color:var(--muted);">
+              ${__medsUnavailable
+                ? `Medications were not returned for ${escHtml(PATIENT_ID)} — medication status is unknown (not confirmed medication-free), so drug-interaction alerts cannot be evaluated.`
+                : escHtml(pkt.summary_markdown || "MedFlow abstained — no citation-verified hypotheses for this patient.")}
+            </div>
+          `;
+          return;
+        }
+
+        const { status, source } = await resolveHypothesisStatus(hyp);
+        renderHypothesisCard(hyp, status, source);
+      } catch (err) {
+        gapBar.innerHTML = `<strong>⚠ Packet unavailable:</strong> ${escHtml(err.message)}`;
+        alertBox.innerHTML = `<div style="font-size:12px;color:#fda4af;">Could not load decision packet for ${escHtml(PATIENT_ID)}.</div>`;
       }
     }
 
     async function confirmHypothesis(hypId) {
-      await apiFetch(`/hypotheses/${hypId}/confirm`, {
-        method: "POST",
-        body: JSON.stringify({ patient_id: PATIENT_ID }),
-      });
-      const btn = document.getElementById("ack-btn");
-      if (btn) {
-        btn.textContent = "✓ Audited & Confirmed";
-        btn.classList.add("done");
+      const note = document.getElementById("action-audit-note");
+      try {
+        await apiFetch(`/hypotheses/${hypId}/confirm`, {
+          method: "POST",
+          body: JSON.stringify({ patient_id: PATIENT_ID }),
+        });
+        if (__currentHyp && __currentHyp.id === hypId) {
+          renderHypothesisCard(__currentHyp, "confirmed", "action");
+        }
+      } catch (err) {
+        if (note) note.textContent = `Confirm failed (${err.message}) — not recorded in audit.`;
+      }
+    }
+
+    async function dismissHypothesis(hypId) {
+      const note = document.getElementById("action-audit-note");
+      try {
+        await apiFetch(`/hypotheses/${hypId}/dismiss`, {
+          method: "POST",
+          body: JSON.stringify({ patient_id: PATIENT_ID }),
+        });
+        if (__currentHyp && __currentHyp.id === hypId) {
+          renderHypothesisCard(__currentHyp, "dismissed", "action");
+        }
+      } catch (err) {
+        if (note) note.textContent = `Dismiss failed (${err.message}) — not recorded in audit.`;
       }
     }
 
@@ -399,28 +554,62 @@
       if (typeof overrideQuery === "string") input.value = overrideQuery;
       const q = input.value.trim();
       if (!q) return;
-      const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
-        method: "POST",
-        body: JSON.stringify({ query: q, limit: 3 }),
-      });
-      document.getElementById("concepts-row").innerHTML =
-        (data.expanded_concepts || []).map(c => `<span class="concept-pill">${c}</span>`).join("") +
-        `<span class="meta-tag">${data.hits.length} cited hits / ${data.total_indexed} indexed</span>`;
+      const box = document.getElementById("inspector");
+      box.classList.add("hidden");
+      box.innerHTML = "";
 
-      document.getElementById("hits-list").innerHTML = data.hits.map((h, i) => `
-        <div class="hit" data-hit-idx="${i}" onclick="inspectHit(${i})">
-          <div class="hit-top">
-            <span class="hit-title">${h.title}</span>
-            <span class="score">${Math.round(h.score * 100)}% match</span>
+      try {
+        const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
+          method: "POST",
+          body: JSON.stringify({ query: q, limit: 3 }),
+        });
+        document.getElementById("concepts-row").innerHTML =
+          (data.expanded_concepts || []).map(c => `<span class="concept-pill">${escHtml(c)}</span>`).join("") +
+          `<span class="meta-tag">${data.hits.length} cited hits / ${data.total_indexed} indexed</span>`;
+
+        if (!data.hits || data.hits.length === 0) {
+          const reasonTitle = __medsUnavailable
+            ? `Medication data not returned for ${escHtml(PATIENT_ID)}`
+            : (data.total_indexed === 0
+                ? `No indexed clinical records for ${escHtml(PATIENT_ID)}`
+                : `No matching evidence for "${escHtml(q)}"`);
+          const reasonBody = __medsUnavailable
+            ? `Medication history was not returned by the source (${data.total_indexed} non-medication items indexed) — status is unknown, not confirmed medication-free. Query logged to GET /audit; absence of hits does not confirm safety.`
+            : (data.total_indexed === 0
+                ? `No FHIR resources or evidence cards are indexed for this patient yet. Run POST /intake first.`
+                : `Searched ${data.total_indexed} indexed records with 0 grounded matches. Query logged to GET /audit; absence of evidence is unknown, not safe.`);
+          document.getElementById("hits-list").innerHTML = `
+            <div class="empty-box" data-empty-kind="${__medsUnavailable ? "medications-unreturned" : "no-match"}" style="margin-top:8px;padding:24px 18px;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.05);">
+              <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13.5px;color:#fcd34d;margin-bottom:5px;">${reasonTitle}</div>
+              <div style="font-size:12px;color:#cbd5e1;">${reasonBody}</div>
+            </div>
+          `;
+          window.__lastHits = [];
+          return;
+        }
+
+        document.getElementById("hits-list").innerHTML = data.hits.map((h, i) => `
+          <div class="hit" data-hit-idx="${i}" onclick="inspectHit(${i})">
+            <div class="hit-top">
+              <span class="hit-title">${escHtml(h.title)}</span>
+              <span class="score">${Math.round(h.score * 100)}% match</span>
+            </div>
+            <div class="hit-snippet">${escHtml(h.snippet)}</div>
+            <div class="hit-meta">
+              <span class="meta-tag">${escHtml(h.ref)}</span>
+              ${h.source_span ? `<span class="meta-tag pdf">PDF p.${h.source_span.page} · [${h.source_span.start}..${h.source_span.end}]</span>` : `<span class="meta-tag">${escHtml(h.source || h.kind)}</span>`}
+            </div>
           </div>
-          <div class="hit-snippet">${h.snippet}</div>
-          <div class="hit-meta">
-            <span class="meta-tag">${h.ref}</span>
-            ${h.source_span ? `<span class="meta-tag pdf">PDF p.${h.source_span.page} · [${h.source_span.start}..${h.source_span.end}]</span>` : `<span class="meta-tag">${h.source || h.kind}</span>`}
+        `).join("");
+        window.__lastHits = data.hits;
+      } catch (err) {
+        document.getElementById("hits-list").innerHTML = `
+          <div class="empty-box" style="margin-top:8px;padding:20px;border-color:rgba(251,113,133,.35);color:#fda4af;">
+            Semantic search unavailable (${escHtml(err.message)}).
           </div>
-        </div>
-      `).join("");
-      window.__lastHits = data.hits;
+        `;
+        window.__lastHits = [];
+      }
     }
 
     async function inspectHit(idx) {
@@ -430,23 +619,38 @@
       document.querySelector(`.hit[data-hit-idx="${idx}"]`)?.classList.add("selected");
       const box = document.getElementById("inspector");
       box.classList.remove("hidden");
-      if (hit.kind === "resource") {
-        const [rtype, rid] = hit.ref.split("/");
-        const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
-        const sp = res.source_span || res.span || hit.source_span;
+      try {
+        if (hit.kind === "resource") {
+          const [rtype, rid] = hit.ref.split("/");
+          const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
+          const sp = res.source_span || res.span || hit.source_span;
+          box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="mono" style="color:var(--teal);font-size:11px;font-weight:700;">VERIFIED PROVENANCE · ${escHtml(hit.ref)}</span>
+              <span class="mono" style="color:${sp ? "var(--green)" : "var(--amber)"};font-size:10.5px;">
+                ${sp ? "✓ verbatim PDF span verified" : "Structured FHIR record (no PDF span)"}
+              </span>
+            </div>
+            ${sp
+              ? `<div class="pdf-highlight">Page ${sp.page} [${sp.start}..${sp.end}]: ${escHtml(sp.snippet)}</div>`
+              : `<div style="margin-top:6px;color:#cbd5e1;font-size:12.2px;">${escHtml(hit.snippet)}</div>
+                 <div class="mono" style="margin-top:5px;font-size:10.5px;color:var(--muted);">Resolved via GET /patients/${escHtml(PATIENT_ID)}/resource/${escHtml(hit.ref)} (no document span attached).</div>`}
+          `;
+        } else {
+          const ev = await apiFetch(`/evidence/${encodeURIComponent(hit.ref)}`);
+          const href = safeHttpUrl(ev.ref_url);
+          box.innerHTML = `
+            <div class="mono" style="color:var(--cyan);font-size:11px;font-weight:700;margin-bottom:4px;">VERIFIED EVIDENCE · ${escHtml(ev.source || "Unknown source")}</div>
+            <div style="color:#e2e8f0;font-size:12.4px;">${escHtml(ev.snippet || "No snippet text provided.")}</div>
+            ${href
+              ? `<div class="mono" style="margin-top:6px;font-size:11px;"><a href="${escHtml(href)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">Open source: ${escHtml(href)} ↗</a></div>`
+              : `<div class="mono" style="margin-top:6px;font-size:10.8px;color:var(--amber);">External source URL unavailable for this evidence card.</div>`}
+          `;
+        }
+      } catch (err) {
         box.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="mono" style="color:var(--teal);font-size:11px;font-weight:700;">VERIFIED PROVENANCE · ${hit.ref}</span>
-            <span class="mono" style="color:var(--green);font-size:10.5px;">✓ verbatim span verified</span>
-          </div>
-          ${sp ? `<div class="pdf-highlight">Page ${sp.page} [${sp.start}..${sp.end}]: ${sp.snippet}</div>` : `<div style="margin-top:6px;color:#cbd5e1;">${hit.snippet}</div>`}
-        `;
-      } else {
-        const ev = await apiFetch(`/evidence/${hit.ref}`);
-        box.innerHTML = `
-          <div class="mono" style="color:var(--cyan);font-size:11px;font-weight:700;margin-bottom:4px;">VERIFIED EVIDENCE · ${ev.source}</div>
-          <div style="color:#e2e8f0;font-size:12.4px;">${ev.snippet}</div>
-          ${ev.ref_url ? `<div class="mono" style="margin-top:6px;font-size:11px;color:var(--teal);">${ev.ref_url}</div>` : ""}
+          <div class="mono" style="color:#fda4af;font-size:11px;font-weight:700;margin-bottom:4px;">PROVENANCE UNAVAILABLE · ${escHtml(hit.ref)}</div>
+          <div style="color:#cbd5e1;font-size:12px;">Could not resolve citation source (${escHtml(err.message)}). Do not treat this hit as source-verified.</div>
         `;
       }
     }
@@ -467,7 +671,7 @@
         ? "MedFlow Semantic Search · Live"
         : "Clinical Intelligence";
       document.getElementById("right-panel-badge").textContent = isAfter
-        ? "POST /patients/DEMO-001/search"
+        ? `POST /patients/${PATIENT_ID}/search`
         : "NOT CONNECTED";
       document.getElementById("right-panel-badge").style.color = isAfter ? "var(--teal)" : "var(--dim)";
 
@@ -477,14 +681,19 @@
       }
     }
 
+    if (PATIENT_ID !== "DEMO-001") {
+      const leftMeta = document.querySelector("#col-left .card-hd .mono");
+      if (leftMeta) leftMeta.textContent = `${PATIENT_ID} · SYNTHETIC`;
+    }
+
     renderRxTable("");
     if (params.get("mode") === "after") {
       setMode("after").then(() => {
         const q = params.get("q");
-        if (q) runSemanticSearch(q).then(() => inspectHit(0));
+        if (q) runSemanticSearch(q).then(() => { if ((window.__lastHits || []).length) inspectHit(0); });
       });
     }
-    window.medflowDemo = { setMode, runSemanticSearch, inspectHit, confirmHypothesis, setFocus };
+    window.medflowDemo = { setMode, runSemanticSearch, inspectHit, confirmHypothesis, dismissHypothesis, setFocus };
   </script>
 </body>
 </html>

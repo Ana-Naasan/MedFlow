@@ -259,31 +259,85 @@
       return res.json();
     }
 
+    function escHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function safeHttpUrl(url) {
+      return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+    }
+
+    let __cbMedsUnavailable = false;
+
+    function formatCbGapSummary(pkt) {
+      const rawGaps = (pkt?.data_gaps || []).filter(Boolean);
+      if (rawGaps.length > 0) return rawGaps.slice(0, 3).map(escHtml).join(" · ");
+      const comp = Array.isArray(pkt?.completeness) ? pkt.completeness : [];
+      if (comp.length > 0 && comp.every(c => c && c.documented === true)) {
+        return "All reported categories documented";
+      }
+      return "No data gaps reported (category completeness unverified)";
+    }
+
     async function runSemantic(overrideQuery) {
       const input = document.getElementById("cb-sem-input");
       if (typeof overrideQuery === "string") input.value = overrideQuery;
       const q = input.value.trim();
       if (!q) return;
-      const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
-        method: "POST",
-        body: JSON.stringify({ query: q, limit: 3 }),
-      });
-      document.getElementById("cb-concepts").innerHTML =
-        (data.expanded_concepts || []).map(c => `<span class="chip">${c}</span>`).join("");
-      document.getElementById("cb-hits").innerHTML = data.hits.map((h, i) => `
-        <div class="hit" data-cb-hit="${i}" onclick="openCitation(${i})">
-          <div class="hit-hd">
-            <strong style="font-size:13.4px;">${h.title}</strong>
-            <span class="score">${Math.round(h.score * 100)}% relevance</span>
+      const drawer = document.getElementById("cb-drawer");
+      drawer.classList.add("hidden");
+      drawer.innerHTML = "";
+
+      try {
+        const data = await apiFetch(`/patients/${PATIENT_ID}/search`, {
+          method: "POST",
+          body: JSON.stringify({ query: q, limit: 3 }),
+        });
+        document.getElementById("cb-concepts").innerHTML =
+          (data.expanded_concepts || []).map(c => `<span class="chip">${escHtml(c)}</span>`).join("") +
+          `<span class="mono" style="font-size:10.3px;color:var(--muted);padding:3px 6px;">${data.hits.length} cited / ${data.total_indexed} indexed</span>`;
+
+        if (!data.hits || data.hits.length === 0) {
+          const title = __cbMedsUnavailable
+            ? `Medication data not returned for ${escHtml(PATIENT_ID)}`
+            : (data.total_indexed === 0
+                ? `No indexed records for ${escHtml(PATIENT_ID)}`
+                : `No matching evidence for "${escHtml(q)}"`);
+          const detail = __cbMedsUnavailable
+            ? `Medication history was not returned by the source (${data.total_indexed} non-medication items indexed) — status is unknown, not confirmed medication-free. Query logged to GET /audit; absence of hits does not confirm safety.`
+            : `Searched ${data.total_indexed} indexed records with 0 grounded matches. Query logged to GET /audit; absence of evidence is unknown, not safe.`;
+          document.getElementById("cb-hits").innerHTML = `
+            <div class="empty" data-empty-kind="${__cbMedsUnavailable ? "medications-unreturned" : "no-match"}" style="margin-top:8px;padding:20px;border-color:#fde68a;background:#fffbeb;">
+              <div style="font-weight:700;color:#92400e;margin-bottom:4px;">${title}</div>
+              <div style="font-size:12px;color:#78350f;">${detail}</div>
+            </div>
+          `;
+          window.__cbHits = [];
+          return;
+        }
+
+        document.getElementById("cb-hits").innerHTML = data.hits.map((h, i) => `
+          <div class="hit" data-cb-hit="${i}" onclick="openCitation(${i})">
+            <div class="hit-hd">
+              <strong style="font-size:13.4px;">${escHtml(h.title)}</strong>
+              <span class="score">${Math.round(h.score * 100)}% relevance</span>
+            </div>
+            <div style="color:var(--muted);font-size:12.2px;">${escHtml(h.snippet)}</div>
+            <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="mono" style="font-size:10.3px;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:6px;">${escHtml(h.ref)}</span>
+              ${h.source_span ? `<span class="mono" style="font-size:10.3px;color:#92400e;background:#fef3c7;padding:2px 7px;border-radius:6px;">PDF p.${h.source_span.page} [${h.source_span.start}..${h.source_span.end}]</span>` : `<span class="mono" style="font-size:10.3px;color:var(--indigo);background:var(--indigo-soft);padding:2px 7px;border-radius:6px;">${escHtml(h.source || h.kind)}</span>`}
+            </div>
           </div>
-          <div style="color:var(--muted);font-size:12.2px;">${h.snippet}</div>
-          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-            <span class="mono" style="font-size:10.3px;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:6px;">${h.ref}</span>
-            ${h.source_span ? `<span class="mono" style="font-size:10.3px;color:#92400e;background:#fef3c7;padding:2px 7px;border-radius:6px;">PDF p.${h.source_span.page} [${h.source_span.start}..${h.source_span.end}]</span>` : `<span class="mono" style="font-size:10.3px;color:var(--indigo);background:var(--indigo-soft);padding:2px 7px;border-radius:6px;">${h.source}</span>`}
+        `).join("");
+        window.__cbHits = data.hits;
+      } catch (err) {
+        document.getElementById("cb-hits").innerHTML = `
+          <div class="empty empty-miss" style="margin-top:8px;padding:18px;">
+            Semantic search unavailable (${escHtml(err.message)}).
           </div>
-        </div>
-      `).join("");
-      window.__cbHits = data.hits;
+        `;
+        window.__cbHits = [];
+      }
     }
 
     async function openCitation(idx) {
@@ -293,20 +347,33 @@
       document.querySelector(`.hit[data-cb-hit="${idx}"]`)?.classList.add("active");
       const drawer = document.getElementById("cb-drawer");
       drawer.classList.remove("hidden");
-      if (hit.kind === "evidence") {
-        const ev = await apiFetch(`/evidence/${hit.ref}`);
+      try {
+        if (hit.kind === "evidence") {
+          const ev = await apiFetch(`/evidence/${encodeURIComponent(hit.ref)}`);
+          const href = safeHttpUrl(ev.ref_url);
+          drawer.innerHTML = `
+            <div class="mono" style="font-size:10.8px;font-weight:700;color:var(--accent);margin-bottom:4px;">VERIFIED CLINICAL GUIDELINE · ${escHtml(ev.source || "Unknown source")}</div>
+            <div style="font-size:12.5px;color:var(--ink);">${escHtml(ev.snippet || "No snippet text provided.")}</div>
+            ${href
+              ? `<div class="mono" style="margin-top:6px;font-size:10.8px;"><a href="${escHtml(href)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;">Open source: ${escHtml(href)} ↗</a></div>`
+              : `<div class="mono" style="margin-top:6px;font-size:10.5px;color:#92400e;">External source URL unavailable for this evidence card.</div>`}
+          `;
+        } else {
+          const [rtype, rid] = hit.ref.split("/");
+          const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
+          const sp = res.source_span || res.span || hit.source_span;
+          drawer.innerHTML = `
+            <div class="mono" style="font-size:10.8px;font-weight:700;color:var(--accent);">VERBATIM RECORD CITATION · ${escHtml(hit.ref)}</div>
+            ${sp
+              ? `<div class="hl">PDF Page ${sp.page} [${sp.start}..${sp.end}]: ${escHtml(sp.snippet)}</div>`
+              : `<div style="margin-top:4px;font-size:12.2px;color:var(--ink);">${escHtml(hit.snippet)}</div>
+                 <div class="mono" style="margin-top:4px;font-size:10.3px;color:var(--muted);">Structured FHIR record — no PDF span attached.</div>`}
+          `;
+        }
+      } catch (err) {
         drawer.innerHTML = `
-          <div class="mono" style="font-size:10.8px;font-weight:700;color:var(--accent);margin-bottom:4px;">VERIFIED CLINICAL GUIDELINE · ${ev.source}</div>
-          <div style="font-size:12.5px;color:var(--ink);">${ev.snippet}</div>
-          ${ev.ref_url ? `<div class="mono" style="margin-top:6px;font-size:10.8px;color:var(--accent);">${ev.ref_url}</div>` : ""}
-        `;
-      } else {
-        const [rtype, rid] = hit.ref.split("/");
-        const res = await apiFetch(`/patients/${PATIENT_ID}/resource/${rtype}/${rid}`);
-        const sp = res.source_span || res.span || hit.source_span;
-        drawer.innerHTML = `
-          <div class="mono" style="font-size:10.8px;font-weight:700;color:var(--accent);">VERBATIM RECORD CITATION · ${hit.ref}</div>
-          ${sp ? `<div class="hl">PDF Page ${sp.page} [${sp.start}..${sp.end}]: ${sp.snippet}</div>` : `<div style="margin-top:4px;">${hit.snippet}</div>`}
+          <div class="mono" style="font-size:10.8px;font-weight:700;color:var(--rose);margin-bottom:4px;">PROVENANCE UNAVAILABLE · ${escHtml(hit.ref)}</div>
+          <div style="font-size:12px;color:var(--muted);">Could not resolve citation source (${escHtml(err.message)}).</div>
         `;
       }
     }
@@ -321,20 +388,27 @@
       document.getElementById("cb-right-kicker").textContent = isAfter ? "MedFlow Semantic Search · Beers 2023" : "Embedded Intelligence";
       document.getElementById("cb-right-title").textContent = isAfter ? "Cited Semantic Search" : "No Clinical Search Connected";
 
+      const gapsEl = document.getElementById("cb-gaps");
       if (isAfter) {
-        const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
-        const gapsEl = document.getElementById("cb-gaps");
         gapsEl.classList.remove("hidden");
-        gapsEl.innerHTML = `<strong>⚠ Honest Data Gaps:</strong> ${(pkt.data_gaps || []).slice(0, 2).join(" · ")}`;
+        try {
+          const pkt = await apiFetch(`/patients/${PATIENT_ID}/packet`);
+          const rawGaps = pkt.data_gaps || [];
+          __cbMedsUnavailable = rawGaps.some(g => /medications not returned|no active medications/i.test(g)) ||
+            (pkt.completeness || []).some(c => String(c.category || "").toLowerCase() === "medications" && c.documented === false);
+          gapsEl.innerHTML = `<strong>⚠ Honest Data Gaps:</strong> ${formatCbGapSummary(pkt)}`;
+        } catch (err) {
+          gapsEl.innerHTML = `<strong>⚠ Packet unavailable:</strong> ${escHtml(err.message)}`;
+        }
       } else {
-        document.getElementById("cb-gaps").classList.add("hidden");
+        gapsEl.classList.add("hidden");
       }
     }
 
     if (params.get("mode") === "after") {
       setMode("after").then(() => {
         const q = params.get("q");
-        if (q) runSemantic(q).then(() => openCitation(0));
+        if (q) runSemantic(q).then(() => { if ((window.__cbHits || []).length) openCitation(0); });
       });
     }
     window.carebriefDemo = { setMode, runSemantic, openCitation, setFocus };
