@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -12,6 +13,8 @@ from backend.app.api.router import api_router
 from backend.app.cache.models import Base
 from backend.app.database import get_db_url, make_engine, make_session_factory
 from backend.app.observability import configure_logging, get_logger
+from backend.app.providers.base import Provider
+from backend.app.providers.loader import load_provider_modules, register_providers_map
 
 
 @asynccontextmanager
@@ -24,9 +27,21 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-def create_app() -> FastAPI:
+def create_app(
+    *,
+    providers: Mapping[str, Callable[..., Provider]] | None = None,
+    load_env_providers: bool = True,
+) -> FastAPI:
     configure_logging()
     logger = get_logger("api")
+    if load_env_providers:
+        loaded = load_provider_modules()
+        if loaded:
+            logger.info("Loaded external provider modules: %s", ", ".join(loaded))
+    if providers:
+        injected = register_providers_map(providers)
+        logger.info("Registered injected providers: %s", ", ".join(injected))
+
     app = FastAPI(
         title="MedFlow API",
         version="0.1.0",
@@ -44,7 +59,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
-        allow_origin_regex=r"https://umraa-frontend-.*\.run\.app",
+        allow_origin_regex=r"https://(medflow|umraa)-frontend-.*\.run\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

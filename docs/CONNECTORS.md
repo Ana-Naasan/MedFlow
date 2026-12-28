@@ -332,11 +332,24 @@ via `build("<registry-name>", **kwargs)`. Fetched resources pass through
 `validate_fhir_resource` at the `/intake` boundary: out-of-subset types are silently
 filtered, and in-subset but invalid ones are dropped as honest gaps.
 
+### Zero-fork dependency injection (external software)
+
+When integrating MedFlow into another repository (manually or via the copy-paste prompt in
+[AGENTIC_INTEGRATION.md](AGENTIC_INTEGRATION.md)), you do **not** need to edit
+`providers/__init__.py`:
+
+1. Expose `def register_providers(register): register("<name>", MyProvider)` in a module inside
+   your host codebase (see [`docs/examples/custom_provider_template.py`](examples/custom_provider_template.py)).
+2. Load it at startup via **`MEDFLOW_PROVIDER_MODULES=my_software.medflow_provider`** (comma-separated
+   module paths), or pass **`create_app(providers={"<name>": MyProvider})`** when embedding MedFlow
+   in-process in Python (`backend/app/providers/loader.py`).
+
 ---
 
 ### Relevant files
 
-- `backend/app/providers/{base,registry,__init__,mock_fhir,postgres,pdf,hl7v2,status}.py`
+- `backend/app/providers/{base,registry,loader,__init__,mock_fhir,postgres,pdf,hl7v2,status}.py`
 - `backend/app/fhir/{validate,subset}.py`
 - `backend/app/seeds/{institution_a.sql,institution_b.sql,sample_hl7.py}`
 - `backend/app/config.py`
+- `docs/AGENTIC_INTEGRATION.md` & `docs/examples/custom_provider_template.py`

@@ -89,6 +89,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/patients/{patient_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Patient Record
+         * @description Run audited, cited semantic clinical search over cached FHIR R4B records and evidence.
+         */
+        post: operations["search_patient_record_patients__patient_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connectors": {
         parameters: {
             query?: never;
@@ -358,6 +378,90 @@ export interface components {
             /** Hypothesis Ids */
             hypothesis_ids?: string[];
         };
+        /** SemanticSearchHit */
+        SemanticSearchHit: {
+            /**
+             * Id
+             * @description Stable hit identifier (FHIR ref or evidence card id).
+             */
+            id: string;
+            /**
+             * Kind
+             * @description Whether the hit resolves to a patient FHIR resource or evidence card.
+             * @enum {string}
+             */
+            kind: "resource" | "evidence";
+            /**
+             * Ref
+             * @description Resolvable citation ref (ResourceType/id or evidence_id).
+             */
+            ref: string;
+            /**
+             * Title
+             * @description Short clinical display title for the matched record.
+             */
+            title: string;
+            /**
+             * Snippet
+             * @description Grounded text excerpt from the underlying record/card.
+             */
+            snippet: string;
+            /**
+             * Score
+             * @description Normalized semantic relevance score.
+             */
+            score: number;
+            /**
+             * Matched Concepts
+             * @description Clinical concepts linking the natural-language query to this cited record.
+             */
+            matched_concepts?: string[];
+            /**
+             * Source
+             * @description Origin source (e.g. 'PDF', 'DDInter', 'AGS Beers Criteria 2023').
+             */
+            source?: string | null;
+            /**
+             * Ref Url
+             * @description External reference URL when the hit is an evidence card.
+             */
+            ref_url?: string | null;
+            /** @description Verified PDF page and char-offset span when the hit is document-sourced. */
+            source_span?: components["schemas"]["Span"] | null;
+        };
+        /** SemanticSearchRequest */
+        SemanticSearchRequest: {
+            /**
+             * Query
+             * @description Natural-language clinical search query.
+             */
+            query: string;
+            /**
+             * Limit
+             * @description Maximum number of cited hits to return.
+             * @default 8
+             */
+            limit: number;
+        };
+        /** SemanticSearchResponse */
+        SemanticSearchResponse: {
+            /** Patient Id */
+            patient_id: string;
+            /** Query */
+            query: string;
+            /**
+             * Expanded Concepts
+             * @description Clinical concepts expanded from the query for cross-source semantic recall.
+             */
+            expanded_concepts?: string[];
+            /** Hits */
+            hits?: components["schemas"]["SemanticSearchHit"][];
+            /**
+             * Total Indexed
+             * @description Total patient resources and evidence cards searched.
+             */
+            total_indexed: number;
+        };
         /** Span */
         Span: {
             /**
@@ -529,6 +633,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_patient_record_patients__patient_id__search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticSearchResponse"];
                 };
             };
             /** @description Validation Error */

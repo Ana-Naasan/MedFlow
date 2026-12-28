@@ -102,13 +102,14 @@ export function LandingPage() {
               size="lg"
               className="min-h-0 flex-col items-center gap-3"
             />
-            <p className="mf-eyebrow">Virtual care for every employee</p>
+            <p className="mf-eyebrow">Cited polypharmacy decision support</p>
             <p
               className="mx-auto max-w-lg text-[15px]"
               style={{ color: "var(--mf-ink-soft)" }}
             >
-              Clinical-grade care, calmly delivered - mental health, primary
-              care, and everyday wellness in one trusted platform.
+              Every clinical claim backed by a resolvable source and gated by a
+              deterministic verifier — zero fabrication, full provenance,
+              clinician-in-the-loop.
             </p>
             {dashboardHref && (
               <Link
