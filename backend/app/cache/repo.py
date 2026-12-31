@@ -416,3 +416,24 @@ async def dismiss_hypothesis(
             patient_id=patient_id,
         )
     return dismissed_ids
+
+
+async def refresh_selected(patient_id, expected_revision, current, fetch, validate, publish) -> bool:
+    """Refresh and publish validated evidence while patient access stays current."""
+    try:
+        permitted, revision = current()
+        if not permitted or revision != expected_revision:
+            return False
+
+        body = await fetch(patient_id)
+        if not isinstance(body, dict) or body.get("patient_id") != patient_id:
+            return False
+        if not await validate(body):
+            return False
+
+        permitted, revision = current()
+        if not permitted or revision != expected_revision:
+            return False
+        return bool(publish(expected_revision, body))
+    except Exception:
+        return False
